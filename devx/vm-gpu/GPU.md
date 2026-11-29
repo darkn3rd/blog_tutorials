@@ -22,6 +22,8 @@ Machine: MacBookPro18,4, CPU Apple M1 Max, GPU Apple M1 Max, 64 GB, macOS 26.6.2
 | GPU speedup, prompt | 4.6x | 8.8x | – |
 | GPU speedup, generation | 1.8x | 1.0x | – |
 
+No results yet on this machine: `lima-krunkit`, `lima-vz`, `vfkit`, `virtualbox`.
+
 ## Ubuntu x86_64
 
 | | `libvirt-virgl` | `qemu-virgl` |

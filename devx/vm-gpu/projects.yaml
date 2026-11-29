@@ -50,6 +50,18 @@ projects:
     path: qemu/macos
     platforms: [macos-arm64]
     args: GPU=virtio
+  - name: lima-krunkit
+    path: lima/krunkit
+    platforms: [macos-arm64]
+  - name: lima-vz
+    path: lima/vz
+    platforms: [macos-arm64]
+  - name: vfkit
+    path: vfkit
+    platforms: [macos-arm64]
+  - name: virtualbox
+    path: virtualbox
+    platforms: [macos-arm64]
   - name: qemu-venus-macos
     path: qemu/macos
     platforms: [macos-arm64]
