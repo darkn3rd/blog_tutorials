@@ -43,6 +43,19 @@ case "$BACKEND" in
   *) echo "Unknown BACKEND: $BACKEND (metal, vulkan, cuda, hip)" >&2; exit 1 ;;
 esac
 
+# Runs a command until it succeeds, up to 5 times, so a dropped connection
+# doesn't end a run that has spent minutes building.
+retry() {
+  local n
+  for n in 1 2 3 4 5; do
+    "$@" && return 0
+    [ "$n" -lt 5 ] || break
+    echo "Failed (attempt $n of 5), retrying in $((n * 10))s: $*" >&2
+    sleep $((n * 10))
+  done
+  return 1
+}
+
 SRC="$WORK/llama.cpp"
 BUILD="$WORK/build-$BACKEND"
 mkdir -p "$WORK" "$RESULTS"
@@ -51,7 +64,7 @@ if [ ! -d "$SRC/.git" ]; then
   git init -q "$SRC"
   git -C "$SRC" remote add origin https://github.com/ggml-org/llama.cpp
 fi
-git -C "$SRC" fetch -q --depth 1 origin "$LLAMA_REF"
+retry git -C "$SRC" fetch -q --depth 1 origin "$LLAMA_REF"
 git -C "$SRC" checkout -q --detach FETCH_HEAD
 
 JOBS="$(getconf _NPROCESSORS_ONLN)"
@@ -67,7 +80,8 @@ BENCH="$BUILD/bin/llama-bench"
 if [ -z "$MODEL" ]; then
   MODEL="$WORK/$(basename "$MODEL_URL")"
   if [ ! -f "$MODEL" ]; then
-    curl -fL -o "$MODEL.part" "$MODEL_URL"
+    # -C - resumes the partial download on each retry.
+    retry curl -fL -C - -o "$MODEL.part" "$MODEL_URL"
     mv "$MODEL.part" "$MODEL"
   fi
 fi
