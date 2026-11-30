@@ -10,15 +10,24 @@ Every project stands on its own, with its own README.
 Almost every VM tool gives the guest a display adapter, but most only draw a screen, and
 the guest renders everything on its CPU. A project is here if the VM tool can give the
 guest **hardware-accelerated Vulkan or OpenGL**: a virtual GPU that forwards to the host's
-GPU, or the host's real GPU passed through. QEMU on macOS is here too, because the same
-VM tool behaves so differently on a Mac and on Linux: Homebrew's build has only a 2D GPU,
-which is the baseline that the others are measured against.
+GPU, or the host's real GPU passed through.
+
+The common VM tools on a Mac that can't do that are here too, as baselines: QEMU from
+Homebrew, which has only a 2D GPU; vfkit and Lima with Apple's Virtualization framework,
+which gives Linux guests a 2D virtio-gpu at most; and VirtualBox, which forwards OpenGL
+but not Vulkan. Their guests run the benchmark on the CPU, which shows what a GPU path
+like krunkit's adds. The macOS projects all run the same Fedora 45 image, so their
+results differ only in the VM tool.
 
 ## Folders
 
 | Folder | Platforms | VM tool | Guest | GPU options | Guest APIs |
 | --- | --- | --- | --- | --- | --- |
 | [`krunkit`](krunkit) | macOS arm64 | krunkit (libkrun) | Fedora 45 | virtio-gpu with Venus, always on | Vulkan |
+| [`lima/krunkit`](lima/krunkit) | macOS arm64 | Lima with its krunkit driver | Fedora 45 | virtio-gpu with Venus, always on | Vulkan |
+| [`lima/vz`](lima/vz) | macOS arm64 | Lima with Apple's Virtualization framework | Fedora 45 | None | None |
+| [`vfkit`](vfkit) | macOS arm64 | vfkit, with Apple's Virtualization framework | Fedora 45 | 2D virtio-gpu | None |
+| [`virtualbox`](virtualbox) | macOS arm64 | VirtualBox, with `VBoxManage` | Fedora 45 | VMSVGA with 3D | OpenGL |
 | [`qemu/macos`](qemu/macos) | macOS arm64 | QEMU with Apple's Hypervisor framework | Fedora 45 | `GPU=virtio` (2D, Homebrew's QEMU), `virgl` or `venus` (a QEMU built with virglrenderer) | None, OpenGL or Vulkan |
 | [`libvirt`](libvirt) | Linux x86_64 | libvirt, with `virsh` | Ubuntu 26.04 | `GPU=venus`, `virgl` or `passthrough` | Vulkan, OpenGL, or the real GPU's |
 | [`qemu/linux`](qemu/linux) | Linux x86_64 | QEMU with KVM, run directly from a Makefile | Ubuntu 26.04 | `GPU=virgl`, `venus`, `gvtg` or `passthrough` | OpenGL, Vulkan, Intel's, or the real GPU's |
@@ -27,8 +36,7 @@ Left out, and why:
 
 | VM tool | Host | Why not |
 | --- | --- | --- |
-| vfkit, Lima, Vagrant with AVF | macOS | Apple's Virtualization framework gives Linux guests a 2D virtio-gpu only |
-| VirtualBox, Vagrant with VirtualBox | macOS | Not yet tested. VMSVGA with `--accelerate-3d` offers OpenGL only, no Vulkan, and no passthrough since VirtualBox 6.1 |
+| Vagrant with AVF, or with VirtualBox | macOS | The same hypervisors as `vfkit` and `virtualbox`, so the same GPU; Vagrant adds nothing to measure |
 
 Planned: Vagrant with vagrant-libvirt on Linux, which offers the same three modes as
 libvirt; OpenGL-only tools on Intel Macs, which need an OpenGL benchmark; and WSL2 on
@@ -78,7 +86,7 @@ own. `gpu-bench-all.sh` and `hwinfo-all.sh` refuse to run a project whose copy d
 from the one here. After changing any of them, copy it into each project:
 
 ```bash
-for d in krunkit libvirt qemu/linux qemu/macos; do cp gpu-bench.sh hwinfo.sh gpu-check.sh "$d/"; done
+for d in krunkit lima/krunkit lima/vz vfkit virtualbox libvirt qemu/linux qemu/macos; do cp gpu-bench.sh hwinfo.sh gpu-check.sh "$d/"; done
 ```
 
 `gpu-bench-all.sh` and `hwinfo-all.sh` need `yq` and `python3`, and benchmarking the host needs what

@@ -1,0 +1,5 @@
+run_at,label,host,backend,llama_ref,llama_commit,model,mode,device,threads,test,tokens_per_s,stddev
+2026-11-30 20:24,virtualbox,Linux 7.2.11-300.fc45.aarch64 aarch64,vulkan,b12791,46ba8b7,tinyllama-1.1b-chat-v1.0.Q4_0.gguf,info,none,,gpu,,
+2026-11-30 20:24,virtualbox,Linux 7.2.11-300.fc45.aarch64 aarch64,vulkan,b12791,46ba8b7,tinyllama-1.1b-chat-v1.0.Q4_0.gguf,info,SVGA3D; build: RELEASE;  LLVM;,,opengl,,
+2026-11-30 20:24,virtualbox,Linux 7.2.11-300.fc45.aarch64 aarch64,vulkan,b12791,46ba8b7,tinyllama-1.1b-chat-v1.0.Q4_0.gguf,cpu,"Apple CPU, model hidden from the guest",2,pp512,224.19,0.45
+2026-11-30 20:24,virtualbox,Linux 7.2.11-300.fc45.aarch64 aarch64,vulkan,b12791,46ba8b7,tinyllama-1.1b-chat-v1.0.Q4_0.gguf,cpu,"Apple CPU, model hidden from the guest",2,tg128,81.19,2.90
