@@ -20,7 +20,6 @@ readonly PROJECT_DIR
 
 # The values the Vagrantfile uses
 readonly BOX=hako/ubuntu-26.04
-readonly BOX_ARCH=arm64
 readonly NAME=dev
 readonly PLUGIN=vagrant-vz
 readonly MIN_MACOS=13
@@ -36,6 +35,16 @@ if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
     ORANGE=$'\033[33m'
   fi
 fi
+
+# The box has arm64 and amd64 builds, and Vagrant picks the one for
+# this Mac. `uname -m` says x86_64 in a shell running under Rosetta,
+# so ask the kernel instead.
+if [[ $(sysctl -n hw.optional.arm64 2>/dev/null) == 1 ]]; then
+  BOX_ARCH=arm64 HOST_KIND="Apple Silicon"
+else
+  BOX_ARCH=amd64 HOST_KIND=Intel
+fi
+readonly BOX_ARCH HOST_KIND
 
 ERRORS=0
 WARNINGS=0
@@ -66,7 +75,7 @@ version_of() { grep -Eo '[0-9]+(\.[0-9]+)+' <<<"$1" | head -1; }
 # ---------------------------------------------------------------------
 
 check_platform() {
-  local VERSION MAJOR ARCH
+  local VERSION MAJOR
   section "Platform"
   if [[ $(uname -s) != Darwin ]]; then
     fail "$(uname -s) is not supported: this tutorial needs macOS"
@@ -75,17 +84,11 @@ check_platform() {
 
   VERSION=$(sw_vers -productVersion)
   MAJOR=${VERSION%%.*}
-  ARCH=$(uname -m)
   if ((MAJOR >= MIN_MACOS)); then
-    ok "macOS $VERSION ($ARCH)"
+    ok "macOS $VERSION, $HOST_KIND (uses the $BOX_ARCH box)"
   else
     fail "macOS $VERSION is too old: booting Linux with EFI on Apple's" \
       "Virtualization framework needs macOS $MIN_MACOS or later"
-  fi
-
-  if [[ $ARCH != "$BOX_ARCH" ]]; then
-    fail "this Mac is $ARCH, but the box in the Vagrantfile is $BOX_ARCH" \
-      "(Apple Silicon)"
   fi
 
   if [[ $(sysctl -n kern.hv_support 2>/dev/null) == 1 ]]; then
