@@ -1,4 +1,5 @@
 # Show the VM state, plus its IPv4 address when it is running
+
 STATE=$(LC_ALL=C virsh domstate "$NAME" 2>/dev/null)
 if [ "$STATE" = running ]; then
   VM_IP=$(

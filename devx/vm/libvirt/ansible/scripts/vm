@@ -23,6 +23,7 @@ Manage the libvirt VM "$NAME" ($LIBVIRT_DEFAULT_URI).
 
 Commands:
   check       show tool versions and libvirt access
+  doctor      check this machine and print fixes for what's missing
   fetch       download and verify the cloud image
   up          fetch, upload, define, boot, wait for cloud-init, sync
               (and provision when PROVISION=true)
@@ -122,10 +123,11 @@ main() {
 
   trap cleanup EXIT
 
-  # Reject unknown commands first; everything except check and fetch
-  # needs to reach libvirt
+  # Reject unknown commands first; everything except check, fetch and
+  # doctor needs to reach libvirt
   case $CMD in
     check | fetch) ;;
+    doctor) exec "$SCRIPT_DIR/doctor" ;;
     up | sync | provision | verify | status | ip | ssh | halt | \
       reload | destroy | purge)
       check_access

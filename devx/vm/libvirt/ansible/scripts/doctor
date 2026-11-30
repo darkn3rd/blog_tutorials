@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this machine can run the libvirt tutorial
+#
+# Read-only: it reports what is missing (packages, KVM, libvirt
+# group, storage pool, network, project files) and prints the
+# commands that fix it for this distribution. Experimental; see
+# scripts/README.md.
+#
+#   scripts/doctor                 # or: scripts/vm doctor
+#   NO_COLOR=1 scripts/doctor      # plain output
+#
+# Exit status is 1 if any check fails; warnings do not fail it.
+
+# No `set -e`: failing checks are expected and must not stop the run
+set -uo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly SCRIPT_DIR
+
+# shellcheck source=defaults.sh
+source "$SCRIPT_DIR/defaults.sh"
+# shellcheck source=lib/doctor.sh
+source "$SCRIPT_DIR/lib/doctor.sh"
+
+doctor_main

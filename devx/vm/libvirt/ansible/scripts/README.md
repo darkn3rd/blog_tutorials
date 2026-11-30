@@ -21,8 +21,10 @@ scripts/
 │   ├── env.sh       # paste first: settings and the virsh alias
 │   ├── 01.download_image.sh … 07.provision.sh
 │   └── check.sh halt.sh destroy.sh purge.sh status.sh ssh.sh verify.sh
-├── defaults.sh      # settings for vm (same names as blog/env.sh)
+├── defaults.sh      # settings for vm and doctor (names as blog/env.sh)
+├── doctor           # executable: checks this machine, prints fixes
 ├── lib/
+│   ├── doctor.sh    # checks used by doctor
 │   └── libvirt.sh   # functions used by vm
 └── vm               # executable: vm up | halt | destroy | ssh | …
 ```
@@ -101,6 +103,30 @@ virsh domifaddr "$NAME" \
   | awk '...'
 ```
 
+## `doctor`: is this machine ready?
+
+```bash
+scripts/doctor        # or: scripts/vm doctor
+```
+
+A read-only check of everything the tutorial needs. It prints ✓, ⚠
+or ✗ for each item, then a de-duplicated **To fix** list with the
+commands for your distribution (Debian/Ubuntu, Arch, Fedora,
+openSUSE). It exits 1 if anything failed; warnings do not fail it.
+
+| Section | Checks |
+| --- | --- |
+| Platform | Linux, x86_64, known package manager, WSL2 |
+| Hardware virtualization | `/dev/kvm` (and access to it for `qemu:///session`) |
+| Tools | `qemu-system-x86_64`, `qemu-img`, `virsh`, `mformat`, `mcopy`, `curl`, `sha256sum`, `ssh-keygen`, `ssh`, `rsync`, `ansible-playbook` |
+| libvirt | daemon running; libvirt group in **this** login session (and whether you were added but need to log in again); connection; storage pool running, autostart, free space; network active and autostart; existing base image volume or VM |
+| Project | `domain.xml`, `cloud-init/`, playbook, inventory; space for the image |
+
+`NO_COLOR=1` turns off colour. `DOCTOR_OS_RELEASE=/path/to/os-release`
+previews the install hints for another distribution. The design is
+adapted from the doctor in
+[darkn3rd/hako](https://github.com/darkn3rd/hako).
+
 ## Blog step ↔ function
 
 | Blog snippet | `lib/libvirt.sh` | `vm` command |
@@ -118,6 +144,7 @@ virsh domifaddr "$NAME" \
 | `status.sh` | `vm_state`, `vm_ip` | `status` |
 | `ssh.sh` | `ssh_vm` | `ssh` |
 | `verify.sh` | — | `verify` |
+| `check.sh` | `lib/doctor.sh` (more thorough) | `doctor` |
 
 When fixing a bug, fix it in `lib/libvirt.sh` first, then carry the
 fix back to the matching blog snippet.
