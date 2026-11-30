@@ -25,15 +25,15 @@ fi
 if virsh dominfo "$NAME" >/dev/null 2>&1; then
   echo "skip: VM $NAME already defined (destroy it to rebuild)"
 else
-  DISK_PATH=$(virsh vol-path --pool "$POOL" "$DISK_VOL") &&
-  SEED_PATH=$(virsh vol-path --pool "$POOL" "$SEED_VOL") &&
-  sed -e "s|@NAME@|$NAME|" \
-      -e "s|@MEMORY@|$MEMORY|" \
-      -e "s|@CPUS@|$CPUS|" \
-      -e "s|@NETWORK@|$NETWORK|" \
-      -e "s|@DISK@|$DISK_PATH|" \
-      -e "s|@SEED@|$SEED_PATH|" \
-      domain.xml > "$VM_DIR/domain.xml" &&
-  echo "ok: rendered $VM_DIR/domain.xml" &&
-  virsh define "$VM_DIR/domain.xml"
+  DISK_PATH=$(virsh vol-path --pool "$POOL" "$DISK_VOL") \
+    && SEED_PATH=$(virsh vol-path --pool "$POOL" "$SEED_VOL") \
+    && sed -e "s|@NAME@|$NAME|" \
+           -e "s|@MEMORY@|$MEMORY|" \
+           -e "s|@CPUS@|$CPUS|" \
+           -e "s|@NETWORK@|$NETWORK|" \
+           -e "s|@DISK@|$DISK_PATH|" \
+           -e "s|@SEED@|$SEED_PATH|" \
+           domain.xml > "$VM_DIR/domain.xml" \
+    && echo "ok: rendered $VM_DIR/domain.xml" \
+    && virsh define "$VM_DIR/domain.xml"
 fi

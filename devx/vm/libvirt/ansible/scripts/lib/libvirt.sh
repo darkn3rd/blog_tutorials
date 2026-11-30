@@ -11,6 +11,8 @@
 #     (e.g. `vm ip`), so callers can capture it
 #   - every step is idempotent: it reports "skip:" when already done
 #   - functions that "check" return a status; they never call die
+#   - Google Shell Style Guide, except that local variables are
+#     ALL_CAPS too
 
 # ---------------------------------------------------------------------
 # Output and error handling
@@ -25,7 +27,7 @@ die() {
 }
 
 # Files and directories to remove when the script exits, however it
-# exits. Add to it with: _CLEANUP+=("$path")
+# exits. Add to it with: _CLEANUP+=("$PATH_TO_REMOVE")
 _CLEANUP=()
 cleanup() {
   if ((${#_CLEANUP[@]})); then
@@ -35,9 +37,9 @@ cleanup() {
 
 # require CMD...: fail early, with a clear message, if a tool is missing
 require() {
-  local cmd
-  for cmd; do
-    command -v "$cmd" >/dev/null || die "missing command: $cmd"
+  local CMD
+  for CMD; do
+    command -v "$CMD" >/dev/null || die "missing command: $CMD"
   done
 }
 
@@ -45,12 +47,12 @@ require() {
 # Run CMD every INTERVAL seconds until it succeeds; return 1 once
 # TIMEOUT seconds have passed. Uses bash's built-in SECONDS counter.
 wait_until() {
-  local -r timeout=$1 interval=$2
+  local -r TIMEOUT=$1 INTERVAL=$2
   shift 2
-  local -r deadline=$((SECONDS + timeout))
+  local -r DEADLINE=$((SECONDS + TIMEOUT))
   until "$@"; do
-    ((SECONDS < deadline)) || return 1
-    sleep "$interval"
+    ((SECONDS < DEADLINE)) || return 1
+    sleep "$INTERVAL"
   done
 }
 
@@ -72,9 +74,8 @@ vm_off() { [[ $(vm_state) == "shut off" ]]; }
 # The `|| true` inside the braces keeps pipefail from tripping when
 # the VM does not exist.
 vm_ip() {
-  { LC_ALL=C virsh domifaddr "$NAME" --source lease 2>/dev/null ||
-    true; } |
-    awk '$3 == "ipv4" { sub("/.*", "", $4); print $4; exit }'
+  { LC_ALL=C virsh domifaddr "$NAME" --source lease 2>/dev/null || true; } \
+    | awk '$3 == "ipv4" { sub("/.*", "", $4); print $4; exit }'
 }
 
 # Set the global VM_IP; succeed only if there is one.
@@ -97,43 +98,44 @@ check_access() {
 # The download goes to a temp file first, so an interrupted transfer
 # never leaves a file that looks complete.
 download_image() {
-  local -r img="$IMAGE_DIR/$IMAGE" sums="$IMAGE_DIR/SHA256SUMS"
-  if [[ -f $img ]]; then
+  local -r IMG="$IMAGE_DIR/$IMAGE" SUMS="$IMAGE_DIR/SHA256SUMS"
+  if [[ -f $IMG ]]; then
     say "skip: $IMAGE already downloaded"
     return
   fi
 
   mkdir -p -- "$IMAGE_DIR"
-  local tmp
-  tmp=$(mktemp -- "$img.XXXXXX")
-  _CLEANUP+=("$tmp")
+  local TMP
+  TMP=$(mktemp -- "$IMG.XXXXXX")
+  _CLEANUP+=("$TMP")
 
   say "downloading $IMAGE"
-  curl -fL --progress-bar -o "$tmp" "$IMAGE_URL/$IMAGE"
-  curl -fsSL -o "$sums" "$IMAGE_URL/SHA256SUMS"
+  curl -fL --progress-bar -o "$TMP" "$IMAGE_URL/$IMAGE"
+  curl -fsSL -o "$SUMS" "$IMAGE_URL/SHA256SUMS"
 
   # Pick the line for our image (marked "*name" in SHA256SUMS), point
   # it at the temp file, and fail if the line is missing or mismatched
-  awk -v file="*$IMAGE" -v path="$tmp" '
-    $2 == file { print $1 "  " path; found = 1 }
-    END { exit !found }
-  ' "$sums" | sha256sum --check --quiet ||
-    die "checksum verification failed for $IMAGE"
+  awk -v file="*$IMAGE" -v path="$TMP" '
+      $2 == file { print $1 "  " path; found = 1 }
+      END { exit !found }
+    ' "$SUMS" \
+    | sha256sum --check --quiet \
+    || die "checksum verification failed for $IMAGE"
 
-  mv -- "$tmp" "$img"
+  mv -- "$TMP" "$IMG"
   say "ok: downloaded and verified $IMAGE"
 }
 
 # upload_file VOLUME FILE: copy FILE into a new raw volume in POOL,
 # removing the half-created volume if the upload fails.
 upload_file() {
-  local -r vol=$1 file=$2
-  local size
-  size=$(stat -c %s -- "$file")
-  virsh vol-create-as "$POOL" "$vol" "$size" --format raw >/dev/null
-  if ! virsh vol-upload --pool "$POOL" "$vol" "$file"; then
-    virsh vol-delete --pool "$POOL" "$vol" >/dev/null 2>&1 || true
-    die "uploading $file to volume $POOL/$vol failed"
+  local -r VOL=$1 FILE=$2
+  local SIZE
+  SIZE=$(stat -c %s -- "$FILE")
+  virsh vol-create-as "$POOL" "$VOL" "$SIZE" --format raw >/dev/null
+  if ! virsh vol-upload --pool "$POOL" "$VOL" "$FILE"; then
+    virsh vol-delete --pool "$POOL" "$VOL" >/dev/null 2>&1 || true
+    die "uploading $FILE to volume $POOL/$VOL failed"
   fi
 }
 
@@ -142,8 +144,8 @@ upload_base() {
     say "skip: base volume $IMAGE exists in pool $POOL"
     return
   fi
-  [[ -f $IMAGE_DIR/$IMAGE ]] ||
-    die "$IMAGE_DIR/$IMAGE not found; run: vm fetch"
+  [[ -f $IMAGE_DIR/$IMAGE ]] \
+    || die "$IMAGE_DIR/$IMAGE not found; run: vm fetch"
   upload_file "$IMAGE" "$IMAGE_DIR/$IMAGE"
   say "ok: uploaded base volume $IMAGE"
 }
@@ -154,24 +156,24 @@ upload_base() {
 
 # Create the SSH key (once) and a CIDATA seed image for cloud-init.
 build_seed() {
-  local -r seed_dir="$VM_DIR/seed" seed_img="$VM_DIR/seed.img"
-  mkdir -p -- "$seed_dir"
+  local -r SEED_DIR="$VM_DIR/seed" SEED_IMG="$VM_DIR/seed.img"
+  mkdir -p -- "$SEED_DIR"
 
   if [[ ! -f $SSH_KEY ]]; then
     ssh-keygen -q -t ed25519 -N '' -C libvirt-example -f "$SSH_KEY"
     say "ok: created SSH key $SSH_KEY"
   fi
 
-  local pub
-  pub=$(<"$SSH_KEY.pub")
-  sed "s|@SSH_KEY@|$pub|" "$PROJECT_DIR/cloud-init/user-data" \
-    >"$seed_dir/user-data"
-  cp -- "$PROJECT_DIR/cloud-init/meta-data" "$seed_dir/meta-data"
+  local PUB
+  PUB=$(<"$SSH_KEY.pub")
+  sed "s|@SSH_KEY@|$PUB|" "$PROJECT_DIR/cloud-init/user-data" \
+    >"$SEED_DIR/user-data"
+  cp -- "$PROJECT_DIR/cloud-init/meta-data" "$SEED_DIR/meta-data"
 
-  rm -f -- "$seed_img"
-  mformat -i "$seed_img" -C -f 1440 -v CIDATA ::
-  mcopy -i "$seed_img" "$seed_dir/user-data" "$seed_dir/meta-data" ::
-  say "ok: built $seed_img"
+  rm -f -- "$SEED_IMG"
+  mformat -i "$SEED_IMG" -C -f 1440 -v CIDATA ::
+  mcopy -i "$SEED_IMG" "$SEED_DIR/user-data" "$SEED_DIR/meta-data" ::
+  say "ok: built $SEED_IMG"
 }
 
 # Create the disk and seed volumes, render domain.xml, define the VM.
@@ -202,15 +204,15 @@ define_vm() {
   fi
   say "ok: uploaded seed volume $SEED_VOL"
 
-  local disk seed
-  disk=$(virsh vol-path --pool "$POOL" "$DISK_VOL")
-  seed=$(virsh vol-path --pool "$POOL" "$SEED_VOL")
+  local DISK_PATH SEED_PATH
+  DISK_PATH=$(virsh vol-path --pool "$POOL" "$DISK_VOL")
+  SEED_PATH=$(virsh vol-path --pool "$POOL" "$SEED_VOL")
   sed -e "s|@NAME@|$NAME|" \
     -e "s|@MEMORY@|$MEMORY|" \
     -e "s|@CPUS@|$CPUS|" \
     -e "s|@NETWORK@|$NETWORK|" \
-    -e "s|@DISK@|$disk|" \
-    -e "s|@SEED@|$seed|" \
+    -e "s|@DISK@|$DISK_PATH|" \
+    -e "s|@SEED@|$SEED_PATH|" \
     "$PROJECT_DIR/domain.xml" >"$VM_DIR/domain.xml"
   virsh define "$VM_DIR/domain.xml" >/dev/null
   say "ok: defined VM $NAME"
@@ -232,8 +234,8 @@ start_vm() {
 
 wait_for_ip() {
   say "waiting for $NAME to get an IP address"
-  wait_until "$WAIT_TIMEOUT" 2 _has_ip ||
-    die "no DHCP lease after ${WAIT_TIMEOUT}s; try: virsh console $NAME"
+  wait_until "$WAIT_TIMEOUT" 2 _has_ip \
+    || die "no DHCP lease after ${WAIT_TIMEOUT}s; try: virsh console $NAME"
   say "ok: $NAME has address $VM_IP"
 }
 
@@ -269,13 +271,13 @@ wait_for_ssh() {
 # cloud-init exits 0 when done, 2 when done with recoverable errors.
 wait_for_cloud_init() {
   say "waiting for cloud-init to finish"
-  local rc=0
-  ssh_vm cloud-init status --wait >/dev/null || rc=$?
-  case $rc in
+  local RC=0
+  ssh_vm cloud-init status --wait >/dev/null || RC=$?
+  case $RC in
     0) say "ok: cloud-init finished" ;;
     2) warn "cloud-init finished with recoverable errors;" \
       "see: vm ssh, then cloud-init status --long" ;;
-    *) die "cloud-init failed (exit $rc)" ;;
+    *) die "cloud-init failed (exit $RC)" ;;
   esac
 }
 
@@ -333,11 +335,11 @@ destroy_vm() {
     say "skip: VM $NAME is not defined"
   fi
 
-  local vol
-  for vol in "$DISK_VOL" "$SEED_VOL"; do
-    if vol_exists "$vol"; then
-      virsh vol-delete --pool "$POOL" "$vol" >/dev/null
-      say "ok: removed leftover volume $vol"
+  local VOL
+  for VOL in "$DISK_VOL" "$SEED_VOL"; do
+    if vol_exists "$VOL"; then
+      virsh vol-delete --pool "$POOL" "$VOL" >/dev/null
+      say "ok: removed leftover volume $VOL"
     fi
   done
 

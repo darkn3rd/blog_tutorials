@@ -44,13 +44,13 @@ EOF
 }
 
 cmd_check() {
-  local tool
-  for tool in qemu-system-x86_64 virsh mformat mcopy rsync curl \
+  local TOOL
+  for TOOL in qemu-system-x86_64 virsh mformat mcopy rsync curl \
     ssh ansible-playbook; do
-    if command -v "$tool" >/dev/null; then
-      printf '%-20s %s\n' "$tool" "found"
+    if command -v "$TOOL" >/dev/null; then
+      printf '%-20s %s\n' "$TOOL" "found"
     else
-      printf '%-20s %s\n' "$tool" "MISSING"
+      printf '%-20s %s\n' "$TOOL" "MISSING"
     fi
   done
   printf '%-20s %s\n' "libvirt group" \
@@ -77,12 +77,12 @@ cmd_up() {
 }
 
 cmd_status() {
-  local state
-  state=$(vm_state)
-  if [[ $state == running ]]; then
+  local STATE
+  STATE=$(vm_state)
+  if [[ $STATE == running ]]; then
     echo "running, address $(vm_ip || true)"
   else
-    echo "${state:-not created}"
+    echo "${STATE:-not created}"
   fi
 }
 
@@ -96,9 +96,9 @@ cmd_ssh() {
 }
 
 main() {
-  local opt
-  while getopts ':qh' opt; do
-    case $opt in
+  local OPT
+  while getopts ':qh' OPT; do
+    case $OPT in
       q) QUIET=1 ;;
       h)
         usage
@@ -117,21 +117,21 @@ main() {
     usage >&2
     exit 2
   fi
-  local -r cmd=$1
+  local -r CMD=$1
   shift
 
   trap cleanup EXIT
 
   # Reject unknown commands first; everything except check and fetch
   # needs to reach libvirt
-  case $cmd in
+  case $CMD in
     check | fetch) ;;
     up | sync | provision | verify | status | ip | ssh | halt | \
       reload | destroy | purge)
       check_access
       ;;
     *)
-      log "error: unknown command: $cmd"
+      log "error: unknown command: $CMD"
       usage >&2
       exit 2
       ;;
@@ -140,7 +140,7 @@ main() {
   # Note: steps are separate statements, not `a && b`. Bash turns
   # off `set -e` inside anything on the left of &&, so a failure
   # inside `a` would not stop the script.
-  case $cmd in
+  case $CMD in
     check) cmd_check ;;
     fetch)
       require curl sha256sum

@@ -83,6 +83,24 @@ How it differs from the blog snippets:
 - `vm destroy` also removes UEFI vars (`--nvram`); `vm up` replaces
   an orphaned disk volume so a new seed and SSH key take effect
 
+## Style
+
+Both sides follow the
+[Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html),
+with one exception: local variables and variables in `main` are
+ALL_CAPS too. A single `a &&` / `  b` continuation may keep the
+operator at the end of the line; longer chains and pipelines break
+before the operator:
+
+```bash
+command \
+  && command \
+  && command
+
+virsh domifaddr "$NAME" \
+  | awk '...'
+```
+
 ## Blog step ↔ function
 
 | Blog snippet | `lib/libvirt.sh` | `vm` command |

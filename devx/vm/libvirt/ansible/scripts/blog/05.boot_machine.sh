@@ -11,8 +11,8 @@ wait_for_ip() {
   echo "Waiting for $NAME to get an IP address..."
   for _ in {1..60}; do
     VM_IP=$(
-      LC_ALL=C virsh domifaddr "$NAME" --source lease 2>/dev/null |
-        awk '$3 == "ipv4" { sub("/.*", "", $4); print $4; exit }'
+      LC_ALL=C virsh domifaddr "$NAME" --source lease 2>/dev/null \
+        | awk '$3 == "ipv4" { sub("/.*", "", $4); print $4; exit }'
     )
     if [ -n "$VM_IP" ]; then
       echo "ok: $NAME has address $VM_IP"
