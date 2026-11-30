@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+#
+# vm - manage the tutorial's libvirt VM
+#
+# Experimental; see scripts/README.md. Settings come from
+# scripts/defaults.sh and can be overridden from the environment.
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly SCRIPT_DIR
+
+# shellcheck source=defaults.sh
+source "$SCRIPT_DIR/defaults.sh"
+# shellcheck source=lib/libvirt.sh
+source "$SCRIPT_DIR/lib/libvirt.sh"
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [-q] [-h] COMMAND [ARGS...]
+
+Manage the libvirt VM "$NAME" ($LIBVIRT_DEFAULT_URI).
+
+Commands:
+  check       show tool versions and libvirt access
+  fetch       download and verify the cloud image
+  up          fetch, upload, define, boot, wait for cloud-init, sync
+              (and provision when PROVISION=true)
+  sync        copy the project to /workspace on the VM
+  provision   run playbook.yaml against the VM
+  verify      fetch the web page served by the VM
+  status      print the VM state and address
+  ip          print the VM's IPv4 address (for scripting)
+  ssh [CMD]   open a shell in /workspace, or run CMD on the VM
+  halt        shut down cleanly, forcing off after ${HALT_TIMEOUT}s
+  reload      halt, then up
+  destroy     remove the VM, its volumes and the .vm/ directory
+  purge       remove the base image volume and downloaded image
+
+Options:
+  -q          only print warnings and errors
+  -h          show this help
+EOF
+}
+
+cmd_check() {
+  local tool
+  for tool in qemu-system-x86_64 virsh mformat mcopy rsync curl \
+    ssh ansible-playbook; do
+    if command -v "$tool" >/dev/null; then
+      printf '%-20s %s\n' "$tool" "found"
+    else
+      printf '%-20s %s\n' "$tool" "MISSING"
+    fi
+  done
+  printf '%-20s %s\n' "libvirt group" \
+    "$(id -nG | grep -qw libvirt && echo yes || echo no)"
+  printf '%-20s %s\n' "libvirt access" \
+    "$(has_access && echo yes || echo no)"
+}
+
+cmd_up() {
+  require curl sha256sum ssh-keygen mformat mcopy rsync
+  check_access
+  download_image
+  upload_base
+  define_vm
+  start_vm
+  wait_for_ip
+  write_ssh_config
+  wait_for_ssh
+  wait_for_cloud_init
+  sync_vm
+  if [[ $PROVISION == true ]]; then
+    provision_vm
+  fi
+}
+
+cmd_status() {
+  local state
+  state=$(vm_state)
+  if [[ $state == running ]]; then
+    echo "running, address $(vm_ip || true)"
+  else
+    echo "${state:-not created}"
+  fi
+}
+
+cmd_ssh() {
+  require_running
+  if (($#)); then
+    ssh_vm "$@"
+  else
+    ssh_vm -t 'cd /workspace && exec bash -l'
+  fi
+}
+
+main() {
+  local opt
+  while getopts ':qh' opt; do
+    case $opt in
+      q) QUIET=1 ;;
+      h)
+        usage
+        exit 0
+        ;;
+      *)
+        log "error: unknown option -$OPTARG"
+        usage >&2
+        exit 2
+        ;;
+    esac
+  done
+  shift $((OPTIND - 1))
+
+  if (($# == 0)); then
+    usage >&2
+    exit 2
+  fi
+  local -r cmd=$1
+  shift
+
+  trap cleanup EXIT
+
+  # Reject unknown commands first; everything except check and fetch
+  # needs to reach libvirt
+  case $cmd in
+    check | fetch) ;;
+    up | sync | provision | verify | status | ip | ssh | halt | \
+      reload | destroy | purge)
+      check_access
+      ;;
+    *)
+      log "error: unknown command: $cmd"
+      usage >&2
+      exit 2
+      ;;
+  esac
+
+  # Note: steps are separate statements, not `a && b`. Bash turns
+  # off `set -e` inside anything on the left of &&, so a failure
+  # inside `a` would not stop the script.
+  case $cmd in
+    check) cmd_check ;;
+    fetch)
+      require curl sha256sum
+      download_image
+      ;;
+    up) cmd_up ;;
+    sync)
+      require_running
+      sync_vm
+      ;;
+    provision)
+      require_running
+      provision_vm
+      ;;
+    verify)
+      require_running
+      curl -sS --include --fail "http://$VM_IP/"
+      ;;
+    status) cmd_status ;;
+    ip)
+      require_running
+      echo "$VM_IP"
+      ;;
+    ssh) cmd_ssh "$@" ;;
+    halt) halt_vm ;;
+    reload)
+      halt_vm
+      cmd_up
+      ;;
+    destroy) destroy_vm ;;
+    purge) purge_vm ;;
+  esac
+}
+
+main "$@"

@@ -1,0 +1,115 @@
+# scripts
+
+> [!WARNING]
+> **Experimental, and not fully tested.** These scripts are a work in
+> progress. Their syntax has been checked and the read-only commands
+> have been run against a live VM, but the full create → boot →
+> provision → destroy cycle has not been tested end to end. Read them
+> before you run them, and expect rough edges.
+
+This directory holds two kinds of scripts, each with a different goal:
+
+| Directory | Goal | Audience |
+| --- | --- | --- |
+| [`blog/`](blog/) | Teaching: one tutorial step per file, copied and pasted into your shell | Anyone following the blog post |
+| `vm`, [`lib/`](lib/), `defaults.sh` | Reuse: a command you can run, script, or call from a Makefile | People who want a tool, or want to see idiomatic bash |
+
+```
+scripts/
+├── README.md
+├── blog/            # standalone copy/paste snippets (no dependencies)
+│   ├── env.sh       # paste first: settings and the virsh alias
+│   ├── 01.download_image.sh … 07.provision.sh
+│   └── check.sh halt.sh destroy.sh purge.sh status.sh ssh.sh verify.sh
+├── defaults.sh      # settings for vm (same names as blog/env.sh)
+├── lib/
+│   └── libvirt.sh   # functions used by vm
+└── vm               # executable: vm up | halt | destroy | ssh | …
+```
+
+## `blog/`: copy/paste snippets
+
+These follow the tutorial step by step. They are written to be
+**pasted into an interactive bash or zsh shell**, not executed, so:
+
+- Each one is **standalone**. Only `env.sh` has to be pasted first;
+  nothing is sourced from `lib/`.
+- There is no `set -e` and no `exit`, because those would apply to
+  (or close) your own shell.
+- Every branch says what happened: `ok:`, `skip:`, `warn:` or
+  `error:`. Running a step again is safe; finished work is skipped.
+- Lines are at most 75 columns, so they fit a blog code block.
+
+Run them from the project root (the directory with `domain.xml`):
+
+```bash
+source scripts/blog/env.sh   # or paste it
+# then paste 01 … 07 in order
+```
+
+## `vm`: the reusable command
+
+The same workflow as one executable with subcommands:
+
+```bash
+scripts/vm check      # tools and libvirt access
+scripts/vm up         # download → upload → define → boot → sync
+scripts/vm status
+scripts/vm ssh        # shell in /workspace; or: scripts/vm ssh uptime
+scripts/vm provision  # or: PROVISION=true scripts/vm up
+scripts/vm verify
+scripts/vm halt
+scripts/vm destroy    # VM, its volumes, .vm/ (base image stays)
+scripts/vm purge      # base image volume and downloaded image
+scripts/vm -h         # all commands
+```
+
+It can be run from any directory. Settings come from `defaults.sh`,
+and each one can be overridden from the environment using the same
+names as `blog/env.sh`:
+
+```bash
+NAME=test MEMORY=2048 scripts/vm up
+```
+
+How it differs from the blog snippets:
+
+- `set -euo pipefail`, with a cleanup `trap` on exit
+- `LIBVIRT_DEFAULT_URI` instead of the blog's `virsh` alias (aliases
+  do not work in scripts)
+- progress goes to stderr, data (like `vm ip`) to stdout; `-q` keeps
+  only warnings and errors
+- polling with a deadline (`wait_until`) instead of fixed loops
+- `vm destroy` also removes UEFI vars (`--nvram`); `vm up` replaces
+  an orphaned disk volume so a new seed and SSH key take effect
+
+## Blog step ↔ function
+
+| Blog snippet | `lib/libvirt.sh` | `vm` command |
+| --- | --- | --- |
+| `01.download_image.sh` | `download_image` | `fetch` |
+| `02.upload_image.sh` | `upload_file`, `upload_base` | `up` |
+| `03.seed_image.sh` | `build_seed` | `up` |
+| `04.define_machine.sh` | `define_vm` | `up` |
+| `05.boot_machine.sh` | `start_vm`, `wait_for_ip`, `write_ssh_config`, `wait_for_ssh`, `wait_for_cloud_init` | `up` |
+| `06.sync.sh` | `sync_vm` | `sync` |
+| `07.provision.sh` | `provision_vm` | `provision` |
+| `halt.sh` | `halt_vm` | `halt` |
+| `destroy.sh` | `destroy_vm` | `destroy` |
+| `purge.sh` | `purge_vm` | `purge` |
+| `status.sh` | `vm_state`, `vm_ip` | `status` |
+| `ssh.sh` | `ssh_vm` | `ssh` |
+| `verify.sh` | — | `verify` |
+
+When fixing a bug, fix it in `lib/libvirt.sh` first, then carry the
+fix back to the matching blog snippet.
+
+## Checks done so far
+
+- `bash -n` on every file; `zsh -n` on `blog/`
+- `blog/` lines at most 75 columns, no tabs
+- read-only commands (`vm check`, `vm status`, `vm ip`, and the
+  "skip" paths of the blog steps) against a running VM
+
+Not yet done: `shellcheck`, `shfmt`, and a full `vm up` /
+`vm destroy` cycle.
