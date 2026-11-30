@@ -43,15 +43,15 @@ case "$BACKEND" in
   *) echo "Unknown BACKEND: $BACKEND (metal, vulkan, cuda, hip)" >&2; exit 1 ;;
 esac
 
-# Runs a command until it succeeds, up to 5 times, so a dropped connection
+# Runs a command until it succeeds, up to 10 times, so a dropped connection
 # doesn't end a run that has spent minutes building.
 retry() {
   local n
-  for n in 1 2 3 4 5; do
+  for n in 1 2 3 4 5 6 7 8 9 10; do
     "$@" && return 0
-    [ "$n" -lt 5 ] || break
-    echo "Failed (attempt $n of 5), retrying in $((n * 10))s: $*" >&2
-    sleep $((n * 10))
+    [ "$n" -lt 10 ] || break
+    echo "Failed (attempt $n of 10), retrying in $((n < 6 ? n * 10 : 60))s: $*" >&2
+    sleep $((n < 6 ? n * 10 : 60))
   done
   return 1
 }
