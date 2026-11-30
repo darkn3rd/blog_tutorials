@@ -5,7 +5,7 @@ printf "%-14s %s\n" \
   "virsh:" "$(virsh --version)" \
   "MTools:" "$(mformat --version | awk 'NR==1{print $4}')" \
   "Rsync:" "$(rsync --version | awk 'NR==1{print $3}')" \
-  "Ansible:" "$(ansible --version | awk 'NR==1{print $NF}' | tr -d ])" \
+  "Ansible:" "$(ansible --version | awk 'NR==1{print $NF}' | tr -d ']')" \
   "Git:" "$(git --version | awk '{print $3}')"
 
 # Test libvirt group membership in this login session

@@ -152,9 +152,23 @@ fix back to the matching blog snippet.
 ## Checks done so far
 
 - `bash -n` on every file; `zsh -n` on `blog/`
+- `shellcheck` clean on every file (`blog/` checked as bash)
+- `shfmt -i 2 -ci -bn` clean on `vm`, `doctor`, `defaults.sh` and
+  `lib/`. `blog/` is formatted by hand on purpose: aligned
+  continuation lines read better in a blog code block, so shfmt is
+  not applied there
 - `blog/` lines at most 75 columns, no tabs
-- read-only commands (`vm check`, `vm status`, `vm ip`, and the
-  "skip" paths of the blog steps) against a running VM
+- read-only commands (`vm check`, `vm status`, `vm ip`, `doctor`, and
+  the "skip" paths of the blog steps) against a running VM
 
-Not yet done: `shellcheck`, `shfmt`, and a full `vm up` /
-`vm destroy` cycle.
+Not yet done: a full `vm up` / `vm destroy` cycle.
+
+To run the linters (mise installs them without root):
+
+```bash
+cd scripts
+mise exec shellcheck@latest shfmt@latest -- sh -c '
+  shellcheck -x vm doctor defaults.sh lib/*.sh
+  shellcheck -s bash blog/*.sh
+  shfmt -d -i 2 -ci -bn vm doctor defaults.sh lib/*.sh'
+```

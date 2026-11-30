@@ -301,8 +301,8 @@ sync_vm() {
 # Run in a subshell so the cd does not leak; ansible.cfg and
 # inventory.yaml use paths relative to the project directory.
 provision_vm() {
-  (cd -- "$PROJECT_DIR" &&
-    ansible-playbook -e "ansible_host=$VM_IP" playbook.yaml)
+  (cd -- "$PROJECT_DIR" \
+    && ansible-playbook -e "ansible_host=$VM_IP" playbook.yaml)
 }
 
 halt_vm() {

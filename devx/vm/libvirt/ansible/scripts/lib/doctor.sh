@@ -69,10 +69,18 @@ detect_platform() {
   PKG=unknown
   IS_WSL=0
 
-  # Source os-release in a subshell so its variables do not leak
-  IDS=$( (. "$OS_RELEASE" 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}") )
+  # $(...) already runs in a subshell, so os-release's variables do not
+  # leak. Its path is only known at run time, so shellcheck cannot
+  # follow it.
+  # shellcheck source=/dev/null
+  IDS=$(
+    . "$OS_RELEASE" 2>/dev/null
+    echo "${ID:-} ${ID_LIKE:-}"
+  )
+  # shellcheck source=/dev/null
   DISTRO_NAME=$(
-    (. "$OS_RELEASE" 2>/dev/null; echo "${PRETTY_NAME:-${ID:-unknown}}")
+    . "$OS_RELEASE" 2>/dev/null
+    echo "${PRETTY_NAME:-${ID:-unknown}}"
   )
   case " $IDS " in
     *" debian "* | *" ubuntu "*) PKG=apt ;;
