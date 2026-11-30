@@ -25,6 +25,7 @@ tools, such as Puppet, Chef or Salt, go in folders next to `ansible`.
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
 | [`vagrant/avf/ansible`](vagrant/avf/ansible) | Vagrant with the vagrant-provider-avf plugin | Apple's Virtualization framework | Ansible |
+| [`vagrant/vz/ansible`](vagrant/vz/ansible) | Vagrant with the vagrant-vz plugin, which runs vfkit | Apple's Virtualization framework | Ansible |
 | [`vagrant/libvirt/ansible`](vagrant/libvirt/ansible) | Vagrant with the vagrant-libvirt plugin, **on Linux** | libvirt, running QEMU with KVM | Ansible |
 
 Apple provides two frameworks for running VMs:
@@ -64,6 +65,7 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Mac | <http://localhost:8080> |
 | `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Mac | <http://localhost:8080> |
 | `vagrant/avf/ansible` | `ansible-playbook` from the Mac; the provider can't provision | The VM's own address, from `make url` |
+| `vagrant/vz/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Mac | The VM's own address, from `make url` |
 | `vagrant/libvirt/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Linux host | <http://localhost:8080> |
 
 `hyperkit/ansible` is for Intel Macs only. It needs `sudo`, and the VM gets its own address
