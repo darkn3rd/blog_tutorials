@@ -133,7 +133,8 @@ upload_file() {
   local SIZE
   SIZE=$(stat -c %s -- "$FILE")
   virsh vol-create-as "$POOL" "$VOL" "$SIZE" --format raw >/dev/null
-  if ! virsh vol-upload --pool "$POOL" "$VOL" "$FILE"; then
+  # vol-upload prints an empty line on success; keep output tidy
+  if ! virsh vol-upload --pool "$POOL" "$VOL" "$FILE" >/dev/null; then
     virsh vol-delete --pool "$POOL" "$VOL" >/dev/null 2>&1 || true
     die "uploading $FILE to volume $POOL/$VOL failed"
   fi
@@ -198,7 +199,8 @@ define_vm() {
   say "ok: created disk volume $DISK_VOL"
 
   if vol_exists "$SEED_VOL"; then
-    virsh vol-upload --pool "$POOL" "$SEED_VOL" "$VM_DIR/seed.img"
+    virsh vol-upload --pool "$POOL" "$SEED_VOL" "$VM_DIR/seed.img" \
+      >/dev/null
   else
     upload_file "$SEED_VOL" "$VM_DIR/seed.img"
   fi
@@ -300,9 +302,14 @@ sync_vm() {
 
 # Run in a subshell so the cd does not leak; ansible.cfg and
 # inventory.yaml use paths relative to the project directory.
+# inventory.yaml names the key as .vm/id_ed25519; passing SSH_KEY as
+# an extra var (highest precedence) keeps a custom VM_DIR working.
 provision_vm() {
   (cd -- "$PROJECT_DIR" \
-    && ansible-playbook -e "ansible_host=$VM_IP" playbook.yaml)
+    && ansible-playbook \
+      -e "ansible_host=$VM_IP" \
+      -e "ansible_ssh_private_key_file=$SSH_KEY" \
+      playbook.yaml)
 }
 
 halt_vm() {
@@ -345,14 +352,50 @@ destroy_vm() {
 
   # ${VM_DIR:?} aborts if VM_DIR is ever empty, so this can never
   # turn into `rm -rf /`
-  rm -rf -- "${VM_DIR:?}"
-  say "ok: removed $VM_DIR"
+  if [[ -e ${VM_DIR:?} ]]; then
+    rm -rf -- "$VM_DIR"
+    say "ok: removed $VM_DIR"
+  else
+    say "skip: $VM_DIR does not exist"
+  fi
+}
+
+# Print each volume in POOL whose backing file is the base image, one
+# per line. Any VM (not just NAME) built on it would break if the
+# base image were deleted.
+base_image_users() {
+  local BASE VOL BACKING
+  BASE=$(virsh vol-path --pool "$POOL" "$IMAGE" 2>/dev/null) || return 0
+  # vol-list has no --name option in older libvirt, so parse the table
+  while read -r VOL; do
+    if [[ $VOL == "$IMAGE" ]]; then
+      continue
+    fi
+    # Compare with [[ ]] instead of `| grep -q`: with pipefail, grep
+    # exiting early can make the pipeline report a match as failure
+    BACKING=$(
+      virsh vol-dumpxml --pool "$POOL" "$VOL" 2>/dev/null \
+        | sed -n '/<backingStore>/,/<\/backingStore>/p'
+    )
+    if [[ $BACKING == *"<path>$BASE</path>"* ]]; then
+      echo "$VOL"
+    fi
+  done < <(
+    LC_ALL=C virsh vol-list --pool "$POOL" 2>/dev/null \
+      | awk 'NR > 2 && NF { print $1 }'
+  )
 }
 
 # Remove the base image volume and the downloaded image.
 purge_vm() {
   if vm_exists; then
     die "VM $NAME still uses the base image; run: vm destroy"
+  fi
+  local USERS
+  USERS=$(base_image_users)
+  if [[ -n $USERS ]]; then
+    die "the base image still backs: ${USERS//$'\n'/, };" \
+      "destroy the VMs using them first"
   fi
   if vol_exists "$IMAGE"; then
     virsh vol-delete --pool "$POOL" "$IMAGE" >/dev/null

@@ -160,8 +160,16 @@ fix back to the matching blog snippet.
 - `blog/` lines at most 75 columns, no tabs
 - read-only commands (`vm check`, `vm status`, `vm ip`, `doctor`, and
   the "skip" paths of the blog steps) against a running VM
+- a full `vm` cycle on a separate VM (`NAME=vmtest`, `VM_DIR` outside
+  the project): `up` → `ssh` → `provision` → `verify` → `halt` →
+  `reload` (nginx still serves after the reboot) → `destroy`; `up`,
+  `halt` and `destroy` run twice to confirm they are idempotent, and
+  nothing is left behind
+- `purge` refuses while any volume (from any VM) is backed by the
+  base image, tested with `vol-delete` stubbed out
 
-Not yet done: a full `vm up` / `vm destroy` cycle.
+Not yet done: the blog snippets end to end in a fresh clone, and
+`vm fetch` / `vm purge` actually deleting and downloading the image.
 
 To run the linters (mise installs them without root):
 
