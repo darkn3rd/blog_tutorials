@@ -1,0 +1,67 @@
+# mise has no Vagrant tool, so deps installs everything with Homebrew and Vagrant.
+
+[tasks.deps]
+description = "Install Vagrant, vfkit, QEMU (for qemu-img), the vagrant-vz plugin and Ansible if they're missing"
+run = [
+  "command -v vagrant >/dev/null || brew install --cask vagrant",
+  "command -v vfkit >/dev/null || brew install vfkit",
+  "command -v qemu-img >/dev/null || brew install qemu",
+  "vagrant plugin list | grep -q '^vagrant-vz ' || vagrant plugin install vagrant-vz",
+  "command -v ansible-playbook >/dev/null || brew install ansible",
+]
+
+[tasks.versions]
+description = "Print the macOS, Vagrant, vagrant-vz, vfkit and Ansible versions"
+run = '''
+printf "%-14s%s\n" \
+  macOS: $(sw_vers --productVersion) \
+  Vagrant: $(vagrant --version | cut -d' ' -f2) \
+  vagrant-vz: $(vagrant plugin list | sed -n 's/^vagrant-vz (\([^,)]*\).*/\1/p') \
+  vfkit: $(vfkit --version | sed 's/.*version: v*//') \
+  ansible-core: $(ansible --version | sed -n '1s/.* //; 1s/]//p')
+'''
+
+[tasks.up]
+description = "Download the box and launch the VM"
+run = "make up"
+
+[tasks.provision]
+description = "Run the Ansible playbook through Vagrant"
+run = "make provision"
+
+[tasks.playbook]
+description = "Run the Ansible playbook directly from the host"
+run = "make playbook"
+
+[tasks.verify]
+description = "Check the web page with curl"
+run = "make verify"
+
+[tasks.url]
+description = "Print the web page's address"
+run = "make url"
+
+[tasks.ssh]
+description = "Log into the guest"
+run = "make ssh || true"
+raw = true
+
+[tasks.status]
+description = "Show the VM status"
+run = "make status"
+
+[tasks.halt]
+description = "Shut down the guest"
+run = "make halt"
+
+[tasks.reload]
+description = "Restart the VM, without provisioning unless PROVISION=true"
+run = "make reload"
+
+[tasks.destroy]
+description = "Delete the VM"
+run = "make destroy"
+
+[tasks.purge]
+description = "Delete the downloaded box"
+run = "make purge"
