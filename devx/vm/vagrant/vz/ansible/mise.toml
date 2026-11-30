@@ -21,6 +21,10 @@ printf "%-14s%s\n" \
   ansible-core: $(ansible --version | sed -n '1s/.* //; 1s/]//p')
 '''
 
+[tasks.doctor]
+description = "Check that this Mac can run the tutorial, and print fixes"
+run = "make doctor"
+
 [tasks.up]
 description = "Download the box and launch the VM"
 run = "make up"

@@ -29,6 +29,12 @@ Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missi
 mise run deps
 ```
 
+Then check that everything is in place:
+
+```bash
+make doctor
+```
+
 ## Files
 
 | File | Purpose |
@@ -40,6 +46,7 @@ mise run deps
 | `site/` | The web page and web server config that the playbook copies into the VM |
 | `Makefile` | Short commands for the steps below |
 | `mise.toml` | The same commands as mise tasks, plus `deps` and `versions` |
+| `scripts/doctor` | Checks that this Mac can run the tutorial and prints fixes |
 
 The VM runs the [`hako/ubuntu-26.04`](https://github.com/darkn3rd/hako) box, built from
 Ubuntu's official 26.04 cloud image, with 2 CPUs and 4 GiB of memory. The box isn't on
@@ -62,6 +69,7 @@ folder is shared into the VM at `/workspace`.
 | `make reload` | `mise run reload` | `vagrant reload --no-provision` |
 | `make destroy` | `mise run destroy` | `vagrant destroy --force` |
 | `make purge` | `mise run purge` | `vagrant box remove`, deleting the downloaded box |
+| `make doctor` | `mise run doctor` | `scripts/doctor`, checking this Mac and the VM |
 
 The first `make up` downloads the box, which takes a while. Later machines start from the
 cached box; creating and provisioning a VM then takes well under a minute.
@@ -181,6 +189,25 @@ make purge
 ```
 
 ## Troubleshooting
+
+### Start with the doctor
+
+```bash
+make doctor
+```
+
+`scripts/doctor` checks everything the tutorial needs and changes nothing. It prints ✓,
+⚠ or ✗ for each item, then a **To fix** list with the commands to run. It exits 1 if
+anything failed; warnings don't fail it. `NO_COLOR=1` turns off colour.
+
+| Section | Checks |
+| --- | --- |
+| Platform | macOS 13 or later, Apple Silicon (the box is arm64), hardware virtualization |
+| Tools | Homebrew, `vagrant`, `vfkit` and its virtualization entitlement, `qemu-img`, `ansible-playbook`, and the macOS copies of `nc`, `ssh` and `curl` |
+| Vagrant plugin | `vagrant-vz` is installed |
+| Box | `hako/ubuntu-26.04` is downloaded; free disk space |
+| Project | `Vagrantfile`, playbook, inventory and `site/` |
+| VM | Its state; if it's running, its address, and whether SSH and the web page answer |
 
 ### `vfkit was not found`
 

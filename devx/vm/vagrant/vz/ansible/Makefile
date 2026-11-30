@@ -5,7 +5,7 @@ PROVISION_FLAG := $(if $(filter true,$(PROVISION)),--provision,--no-provision)
 # The provider has no port forwarding, so the page is served from the VM's NAT address.
 VM_IP = $$(vagrant ssh-config 2>/dev/null | awk '/^  HostName /{print $$2}')
 
-.PHONY: up provision playbook verify url ssh status halt reload destroy purge
+.PHONY: up provision playbook verify url ssh status halt reload destroy purge doctor
 
 up:
 	vagrant up --provider=vz $(PROVISION_FLAG)
@@ -44,3 +44,6 @@ purge:
 	else \
 		echo "No cached box to remove."; \
 	fi
+
+doctor:
+	@scripts/doctor

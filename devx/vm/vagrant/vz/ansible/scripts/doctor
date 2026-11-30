@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can run the Vagrant vz tutorial
+#
+# Read-only: it reports what is missing (macOS support, tools, the
+# vagrant-vz plugin, the box, project files) and prints the commands
+# that fix it. If the VM exists, it also reports its state and whether
+# SSH and the web page answer.
+#
+#   scripts/doctor                 # or: make doctor, mise run doctor
+#   NO_COLOR=1 scripts/doctor      # plain output
+#
+# Exit status is 1 if any check fails; warnings do not fail it.
+
+# No `set -e`: failing checks are expected and must not stop the run
+set -uo pipefail
+
+PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly PROJECT_DIR
+
+# The values the Vagrantfile uses
+readonly BOX=hako/ubuntu-26.04
+readonly BOX_ARCH=arm64
+readonly NAME=dev
+readonly PLUGIN=vagrant-vz
+readonly MIN_MACOS=13
+
+# Colour the marks and headings only on a terminal, and never when
+# NO_COLOR is set. Warnings are orange with 256 colours, else yellow.
+GREEN="" RED="" ORANGE="" HEADING="" RESET=""
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+  GREEN=$'\033[32m' RED=$'\033[31m' HEADING=$'\033[1;36m' RESET=$'\033[0m'
+  if (($(tput colors 2>/dev/null || echo 8) >= 256)); then
+    ORANGE=$'\033[38;5;214m'
+  else
+    ORANGE=$'\033[33m'
+  fi
+fi
+
+ERRORS=0
+WARNINGS=0
+FIXES=()
+TOOLS_MISSING=0
+
+# Each takes its message as one or more words, so long messages can
+# be split across lines in the source
+ok() { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
+warn() {
+  printf '  %s⚠%s %s\n' "$ORANGE" "$RESET" "$*"
+  WARNINGS=$((WARNINGS + 1))
+}
+fail() {
+  printf '  %s✗%s %s\n' "$RED" "$RESET" "$*"
+  ERRORS=$((ERRORS + 1))
+}
+note() { printf '    %s\n' "$*"; }
+fix() { FIXES+=("$*"); }
+section() { printf '\n%s=== %s ===%s\n' "$HEADING" "$1" "$RESET"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# First dotted version number in a string: "Vagrant 2.4.9" -> 2.4.9
+version_of() { grep -Eo '[0-9]+(\.[0-9]+)+' <<<"$1" | head -1; }
+
+# ---------------------------------------------------------------------
+# Checks
+# ---------------------------------------------------------------------
+
+check_platform() {
+  local VERSION MAJOR ARCH
+  section "Platform"
+  if [[ $(uname -s) != Darwin ]]; then
+    fail "$(uname -s) is not supported: this tutorial needs macOS"
+    return 1
+  fi
+
+  VERSION=$(sw_vers -productVersion)
+  MAJOR=${VERSION%%.*}
+  ARCH=$(uname -m)
+  if ((MAJOR >= MIN_MACOS)); then
+    ok "macOS $VERSION ($ARCH)"
+  else
+    fail "macOS $VERSION is too old: booting Linux with EFI on Apple's" \
+      "Virtualization framework needs macOS $MIN_MACOS or later"
+  fi
+
+  if [[ $ARCH != "$BOX_ARCH" ]]; then
+    fail "this Mac is $ARCH, but the box in the Vagrantfile is $BOX_ARCH" \
+      "(Apple Silicon)"
+  fi
+
+  if [[ $(sysctl -n kern.hv_support 2>/dev/null) == 1 ]]; then
+    ok "hardware virtualization is available"
+  else
+    fail "hardware virtualization is not available (kern.hv_support)"
+    note "Inside a VM, the host has to allow nested virtualization."
+  fi
+}
+
+# check_cmd CMD WHY FIX: report CMD's version, or record its fix
+check_cmd() {
+  local -r CMD=$1 WHY=$2 FIX=$3
+  local VERSION
+  if have "$CMD"; then
+    VERSION=$(version_of "$("$CMD" --version 2>&1 | head -1)")
+    ok "$CMD${VERSION:+ $VERSION}"
+  else
+    fail "$CMD not found ($WHY)"
+    fix "$FIX"
+    TOOLS_MISSING=1
+  fi
+}
+
+# vfkit needs Apple's virtualization entitlement to start VMs.
+# Homebrew's build has it; a binary built locally may not.
+check_vfkit_entitlement() {
+  local VFKIT
+  VFKIT=$(command -v vfkit) || return
+  if codesign -d --entitlements - "$VFKIT" 2>/dev/null \
+    | grep -q com.apple.security.virtualization; then
+    ok "vfkit is signed with the virtualization entitlement"
+  else
+    fail "vfkit at $VFKIT lacks the com.apple.security.virtualization" \
+      "entitlement, so it can't start VMs"
+    fix "brew reinstall vfkit"
+  fi
+}
+
+check_tools() {
+  section "Tools"
+  if have brew; then
+    ok "Homebrew $(version_of "$(brew --version 2>/dev/null | head -1)")"
+  else
+    warn "Homebrew not found; the fixes below use it (https://brew.sh)"
+  fi
+  check_cmd vagrant "runs the tutorial" "brew install --cask vagrant"
+  check_cmd vfkit "runs the VM" "brew install vfkit"
+  check_vfkit_entitlement
+  check_cmd qemu-img "converts the box's disk on the first vagrant up" \
+    "brew install qemu"
+  check_cmd ansible-playbook "provisions the VM" "brew install ansible"
+
+  # Apple's own copies: macOS Local Network privacy lets them reach the
+  # VM's network, which the plugin and the Makefile rely on
+  local CMD
+  for CMD in /usr/bin/nc /usr/bin/ssh /usr/bin/curl; do
+    if [[ -x $CMD ]]; then
+      ok "$CMD"
+    else
+      fail "$CMD is missing; it's part of macOS"
+    fi
+  done
+}
+
+check_plugin() {
+  local VERSION
+  section "Vagrant plugin"
+  if ! have vagrant; then
+    note "install Vagrant first"
+    return
+  fi
+  VERSION=$(vagrant plugin list 2>/dev/null \
+    | sed -n "s/^$PLUGIN (\([^,)]*\).*/\1/p")
+  if [[ -n $VERSION ]]; then
+    ok "$PLUGIN $VERSION"
+  else
+    fail "the $PLUGIN plugin is not installed (it provides the vz provider)"
+    fix "vagrant plugin install $PLUGIN"
+    TOOLS_MISSING=1
+  fi
+}
+
+check_box() {
+  local AVAIL_KB
+  section "Box"
+  if have vagrant; then
+    # The plugin takes vz boxes first, then libvirt ones
+    if vagrant box list 2>/dev/null \
+      | grep -Eq "^$BOX +\((vz|libvirt), [^,]+, \($BOX_ARCH\)\)"; then
+      ok "$BOX ($BOX_ARCH) is downloaded"
+    else
+      note "$BOX isn't downloaded yet; the first make up downloads it"
+    fi
+  fi
+
+  # The box, plus the VM's raw disk, which grows as the guest writes
+  AVAIL_KB=$(df -Pk "$PROJECT_DIR" 2>/dev/null | awk 'NR == 2 { print $4 }')
+  if [[ -z $AVAIL_KB ]]; then
+    warn "could not read free disk space for $PROJECT_DIR"
+  elif ((AVAIL_KB >= 10 * 1024 * 1024)); then
+    ok "$((AVAIL_KB / 1024 / 1024)) GiB free on the project's disk"
+  else
+    warn "only $((AVAIL_KB / 1024 / 1024)) GiB free on the project's disk;" \
+      "the box and the VM's disk need a few GiB, and the disk grows"
+  fi
+}
+
+check_project() {
+  section "Project ($PROJECT_DIR)"
+  local FILE MISSING=""
+  for FILE in Vagrantfile playbook.yaml inventory.yaml ansible.cfg \
+    site/index.html site/nginx.conf; do
+    if [[ ! -f $PROJECT_DIR/$FILE ]]; then
+      MISSING+=" $FILE"
+    fi
+  done
+  if [[ -z $MISSING ]]; then
+    ok "Vagrantfile, playbook, inventory and site/ present"
+  else
+    fail "missing:$MISSING"
+    fix "run from a full checkout of devx/vm/vagrant/vz/ansible"
+  fi
+}
+
+# Not problems unless the VM is running and doesn't answer
+check_vm() {
+  local STATE IP DATA_DIR
+  section "VM \"$NAME\""
+  if ! have vagrant || [[ ! -f $PROJECT_DIR/Vagrantfile ]]; then
+    note "skipped: needs Vagrant and the Vagrantfile"
+    return
+  fi
+
+  STATE=$(cd "$PROJECT_DIR" \
+    && vagrant status "$NAME" --machine-readable 2>/dev/null \
+    | awk -F, '$3 == "state" { print $4; exit }')
+  case $STATE in
+    "")
+      warn "vagrant status failed; run it to see why"
+      return
+      ;;
+    not_created)
+      note "not created yet; make up creates it"
+      return
+      ;;
+    running) ok "running" ;;
+    *)
+      note "$STATE; make up starts it"
+      return
+      ;;
+  esac
+
+  DATA_DIR=$PROJECT_DIR/.vagrant/machines/$NAME/vz
+  IP=$(cd "$PROJECT_DIR" && vagrant ssh-config "$NAME" 2>/dev/null \
+    | awk '/^  HostName / { print $2 }')
+  if [[ -z $IP ]]; then
+    fail "the VM is running but has no address"
+    note "check $DATA_DIR/console.log and $DATA_DIR/vfkit.log"
+    return
+  fi
+  ok "address $IP"
+
+  if /usr/bin/nc -z -G 3 "$IP" 22 >/dev/null 2>&1; then
+    ok "SSH answers on $IP:22"
+  else
+    fail "SSH doesn't answer on $IP:22"
+    note "check $DATA_DIR/console.log"
+  fi
+
+  if /usr/bin/curl -fs -o /dev/null --max-time 5 "http://$IP/"; then
+    ok "the web page answers at http://$IP/"
+  else
+    note "no web page at http://$IP/ yet; make provision sets it up"
+  fi
+}
+
+main() {
+  printf 'Checking this Mac for the Vagrant vz tutorial (VM "%s")\n' "$NAME"
+  if check_platform; then
+    check_tools
+    check_plugin
+    check_box
+    check_project
+    check_vm
+  fi
+  echo
+
+  # The project's mise.toml installs all the tools and the plugin
+  if ((TOOLS_MISSING)) && [[ -f $PROJECT_DIR/mise.toml ]] && have mise; then
+    # ${FIXES[@]+...} keeps bash 3.2, the macOS default, happy under
+    # `set -u` when the array is empty
+    FIXES=("mise run deps   # installs Vagrant, vfkit, qemu, the plugin, Ansible"
+      ${FIXES[@]+"${FIXES[@]}"})
+  fi
+  if ((${#FIXES[@]})); then
+    printf '%s=== To fix ===%s\n' "$HEADING" "$RESET"
+    printf '  %s\n' "${FIXES[@]}" | awk '!seen[$0]++'
+    echo
+  fi
+  echo "$ERRORS error(s), $WARNINGS warning(s)"
+  ((ERRORS == 0))
+}
+
+main
