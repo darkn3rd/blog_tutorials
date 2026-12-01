@@ -2,7 +2,7 @@
 
 Each tutorial here creates an Ubuntu virtual machine on a Mac or a Linux host,
 depending on the tutorial (see [Hosts](#hosts)), with one VM tool, then configures it
-with one configuration tool.
+with one configuration tool. The `xhyve` and `hyperkit` tutorials are for Intel Macs only.
 Folders are named by VM tool first, then by configuration tool, such as
 `vagrant/virtualbox/ansible`. Every tutorial stands on its own, with its own README.
 
@@ -18,11 +18,14 @@ tools, such as Puppet, Chef or Salt, go in folders next to `ansible`.
 | [`qemu/ansible`](qemu/ansible) | QEMU, from a Makefile | Apple's Hypervisor framework on macOS, KVM on Linux | Ansible |
 | [`krunkit/ansible`](krunkit/ansible) | krunkit (libkrun), from a Makefile, with gvproxy for the network | Apple's Hypervisor framework | Ansible |
 | [`vfkit/ansible`](vfkit/ansible) | vfkit, from a Makefile, with gvproxy for the network | Apple's Virtualization framework | Ansible |
+| [`xhyve/ansible`](xhyve/ansible) | xhyve, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
 | [`virtualbox/ansible`](virtualbox/ansible) | VirtualBox, with `VBoxManage` from a Makefile | VirtualBox | Ansible |
+| [`hyperkit/ansible`](hyperkit/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
 | [`vagrant/avf/ansible`](vagrant/avf/ansible) | Vagrant with the vagrant-provider-avf plugin | Apple's Virtualization framework | Ansible |
+| [`vagrant/vz/ansible`](vagrant/vz/ansible) | Vagrant with the vagrant-vz plugin, which runs vfkit | Apple's Virtualization framework | Ansible |
 | [`vagrant/libvirt/ansible`](vagrant/libvirt/ansible) | Vagrant with the vagrant-libvirt plugin, **on Linux** | libvirt, running QEMU with KVM | Ansible |
 
 Apple provides two frameworks for running VMs:
@@ -37,8 +40,8 @@ Apple provides two frameworks for running VMs:
   complete VMs: boot loaders, virtio disks and networking, and shared folders. Programs
   that use it, like Lima and vfkit, configure a VM rather than emulate its hardware.
 
-The `qemu`, `krunkit`, `vfkit` and `virtualbox` tutorials run the VM without a VM
-manager, so their Makefiles do the work one would otherwise do: download the image, create
+The `qemu`, `krunkit`, `vfkit`, `xhyve`, `hyperkit` and `virtualbox` tutorials run the VM
+without a VM manager, so their Makefiles do the work one would otherwise do: download the image, create
 the disk, set up the user with cloud-init, boot and shut down. `vagrant/qemu` and `vagrant/virtualbox` run the
 same hypervisors through Vagrant, for comparison.
 
@@ -55,11 +58,14 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `qemu/ansible` | Apple Silicon | x86_64, tested | No |
 | `krunkit/ansible` | Apple Silicon | No | No |
 | `vfkit/ansible` | Yes | No | No |
+| `xhyve/ansible` | Intel only | No | No |
 | `virtualbox/ansible` | Apple Silicon | x86_64; not tested yet | No |
+| `hyperkit/ansible` | Intel only | No | No |
 | `libvirt/ansible` | No | Tested | No |
 | `vagrant/virtualbox/ansible` | Yes | Should work; not tested yet | Windows 11, tested |
 | `vagrant/qemu/ansible` | Yes | Not set up | No |
 | `vagrant/avf/ansible` | Yes, partly; see its README | No | No |
+| `vagrant/vz/ansible` | Yes | No | No |
 | `vagrant/libvirt/ansible` | No | Tested | No |
 
 `qemu/ansible` and `virtualbox/ansible` keep what differs per host in
@@ -75,15 +81,24 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `qemu/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
 | `krunkit/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
 | `vfkit/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `xhyve/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `virtualbox/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `hyperkit/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
 | `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
 | `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
 | `vagrant/avf/ansible` | `ansible-playbook` from the host; the provider can't provision | The VM's own address, from `make url` |
+| `vagrant/vz/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `vagrant/libvirt/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Linux host | <http://localhost:8080> |
+
+`hyperkit/ansible` is for Intel Macs only. It needs `sudo`, and the VM gets its own address
+instead of a `localhost` port. Its README has the details.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
 details.
+
+`xhyve/ansible` needs `sudo`, boots a pinned older xhyve commit because the newest one freezes
+the guest, and has no `localhost` port or shared folder. Its README has the details.
 
 ## What every tutorial has
 
@@ -137,6 +152,34 @@ The results go to `<name>.timings.csv`, such as `vagrant_vbox_ansible.timings.cs
 
 Port 8080 must be free, because each tutorial serves its page there. `bench-all.sh` needs
 `yq` (`brew install yq`).
+
+## Virtual hardware
+
+[HARDWARE.md](HARDWARE.md) lists what the guest sees in each tutorial's VM: the
+hypervisor and platform, how it boots (UEFI, legacy BIOS or direct kernel boot), the
+firmware, CPU, video and GPU, OS, and the main devices, such as virtio devices and
+whether they sit on PCI or MMIO.
+
+To collect it yourself, run:
+
+```bash
+./hwinfo-all.sh
+```
+
+It goes through the tutorials in `bench.yaml`, like `bench-all.sh`. For each one it
+creates the VM with `make up`, runs `hwinfo.sh` in it as root through the tutorial's
+Ansible inventory, and deletes the VM with `make destroy`. The values are appended to
+`hardware.tsv`, and `HARDWARE.md` is rewritten from the newest run of each tutorial.
+
+- **Choose tutorials** by name: `./hwinfo-all.sh lima_ansible qemu_ansible`.
+- **Rewrite `HARDWARE.md`** without running anything: `./hwinfo-all.sh --report`.
+- **Inspect any Linux VM** by copying `hwinfo.sh` into it and running
+  `sudo ./hwinfo.sh`, which prints a Markdown report.
+
+## GPU
+
+The tutorials here are about creating and configuring a VM, so their VMs have no GPU.
+[`../vm-gpu`](../vm-gpu) gives VMs a GPU and benchmarks it.
 
 ## Planned
 
