@@ -8,12 +8,15 @@ there is something to see once the VM is configured.
 
 ## Requirements
 
-- macOS 13 or later on Apple Silicon
+- macOS 13 or later
 - [Vagrant](https://developer.hashicorp.com/vagrant)
 - [vfkit](https://github.com/crc-org/vfkit)
 - `qemu-img`, from QEMU, which the plugin uses once to convert the box's disk
 - The `vagrant-vz` plugin
 - [Ansible](https://docs.ansible.com/)
+
+Both Apple Silicon and Intel Macs are supported. The box is published for arm64 and amd64,
+and Vagrant picks the one that matches your Mac.
 
 Install them with Homebrew and Vagrant:
 
@@ -202,7 +205,7 @@ anything failed; warnings don't fail it. `NO_COLOR=1` turns off colour.
 
 | Section | Checks |
 | --- | --- |
-| Platform | macOS 13 or later, Apple Silicon (the box is arm64), hardware virtualization |
+| Platform | macOS 13 or later, hardware virtualization |
 | Tools | Homebrew, `vagrant`, `vfkit` and its virtualization entitlement, `qemu-img`, `ansible-playbook`, and the macOS copies of `nc`, `ssh` and `curl` |
 | Vagrant plugin | `vagrant-vz` is installed |
 | Box | `hako/ubuntu-26.04` is downloaded; free disk space |
@@ -219,6 +222,10 @@ The plugin looks for `vfkit` on your `PATH`. Install it with `brew install vfkit
 `vagrant up` waits up to three minutes for the VM to get an address and accept SSH. If it
 times out, check the guest's boot messages in `.vagrant/machines/dev/vz/console.log`,
 and vfkit's output in `.vagrant/machines/dev/vz/vfkit.log`.
+
+If the console shows a login prompt, macOS Local Network privacy may be blocking your
+terminal app from reaching the VM. Allow it in System Settings under Privacy & Security,
+then Local Network, quit and reopen it, and try again.
 
 ### A browser can't open the page
 
