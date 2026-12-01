@@ -83,4 +83,4 @@ What the guest sees in each tutorial's VM, reported by `hwinfo.sh` from inside t
 - **n/a** means the guest didn't expose the value or the tool to read it is missing; **none** means it was checked and nothing was found.
 - **Boot time** comes from `systemd-analyze`. Firmware and loader time only show when the firmware reports them to the guest.
 - **Measured on** an Apple M1 Max with macOS 26.6.2, 2026-11-26.
-- **Not inspected:** `vagrant/avf/ansible`, SSH to the VM fails in testing.
+- **Not inspected:** `vagrant/avf/ansible`, SSH to the VM fails in testing; `vagrant/vz/ansible`, not inspected yet.
