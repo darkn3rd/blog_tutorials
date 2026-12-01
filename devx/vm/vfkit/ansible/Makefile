@@ -63,7 +63,7 @@ STOP = pid=$$(cat $(1)); kill $$pid; \
 	kill -0 $$pid 2>/dev/null && kill -9 $$pid || true
 
 .DELETE_ON_ERROR:
-.PHONY: up start network provision verify ssh status halt reload destroy purge
+.PHONY: up start network provision verify ssh status halt reload destroy purge doctor
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
@@ -196,3 +196,6 @@ $(BIN_DIR)/gvproxy:
 
 purge:
 	rm -f $(IMAGE) $(RAW_IMAGE) $(BIN_DIR)/vfkit $(BIN_DIR)/gvproxy
+
+doctor:
+	@scripts/doctor

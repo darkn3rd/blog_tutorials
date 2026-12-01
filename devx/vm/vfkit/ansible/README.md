@@ -42,6 +42,13 @@ which kind of Mac it's on:
 mise run deps
 ```
 
+Then check that everything is in place. It reports what's missing and prints the commands
+that fix it for your kind of Mac:
+
+```bash
+make doctor
+```
+
 The Makefile uses `vfkit` and `gvproxy` from your `PATH` if they're there, then Podman's
 copies, and otherwise downloads vfkit v0.6.4 and gvproxy v0.9.1 into `bin/`. Both releases
 are universal binaries, so the download works on either kind of Mac. The Makefile checks
@@ -60,6 +67,7 @@ checksums, so it checks a SHA-256 recorded in the Makefile. To use others, set
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
 | `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
+| `scripts/doctor` | Checks that this Mac can run the tutorial and prints fixes |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk. The project folder is shared into
 the VM at `/workspace`.
@@ -78,6 +86,7 @@ the VM at `/workspace`.
 | `make reload` | `mise run reload` | `make halt`, then `make up` |
 | `make destroy` | `mise run destroy` | Stop vfkit and gvproxy and delete `.vm/`, keeping the downloaded image |
 | `make purge` | `mise run purge` | Delete the downloaded image and its raw copy, and the vfkit and gvproxy downloaded into `bin/` |
+| `make doctor` | `mise run doctor` | `scripts/doctor`, checking this Mac and the VM |
 
 The first `make up` downloads the Ubuntu cloud image, about 1 GB, into `images/`, and
 converts it to a raw image next to it. If you don't have vfkit and gvproxy, it also
@@ -162,6 +171,31 @@ copy, and the vfkit and gvproxy in `bin/` if the Makefile downloaded them, so th
 
 ## Troubleshooting
 
+### Start with the doctor
+
+```bash
+make doctor
+```
+
+`scripts/doctor` checks everything the tutorial needs and changes nothing. It prints ✓,
+⚠ or ✗ for each item, then a **To fix** list with the commands to run. It exits 1 if
+anything failed; warnings don't fail it. `NO_COLOR=1` turns off colour. It reads
+`SSH_PORT`, `HTTP_PORT`, `VFKIT` and `GVPROXY` from the environment, like the Makefile, so
+pass it the same values you pass to `make`.
+
+| Section | Checks |
+| --- | --- |
+| Platform | macOS 13 or later, hardware virtualization, Apple Silicon or Intel, and whether the terminal runs under Rosetta, which would make the Makefile pick the wrong image |
+| Tools | Homebrew, `qemu-img`, `ansible-playbook`, which `vfkit` and `gvproxy` the Makefile will use and its version, vfkit's virtualization entitlement, and the macOS tools the Makefile runs |
+| Disk and ports | The project is on APFS, which `cp -c` needs; socket paths fit macOS's limit; ports 2222 and 8080 are free; the image is downloaded; free disk space |
+| Project | `Makefile`, `cloud-init/`, playbook, inventory and `site/` |
+| VM | Its state; if it's running, whether vfkit and gvproxy both run and whether SSH and the web page answer |
+
+The fixes depend on the Mac. On Apple Silicon it suggests `brew install podman` for vfkit
+and gvproxy; on Intel it doesn't, because Podman's formula isn't available there and
+`make up` downloads them. A missing vfkit or gvproxy is a warning, not a failure, for the
+same reason.
+
 ### The VM doesn't come up
 
 Check vfkit's log and the guest's console:
@@ -220,6 +254,11 @@ downloaded by the Makefile, Ubuntu 26.04.1 amd64, Ansible core 2.21):
   16 seconds and `make destroy` 4 seconds, which left no vfkit or gvproxy process behind
 - `make purge`, which removed the image, its raw copy and the downloaded tools
 - `mise run deps` and `mise run versions`
+- `make doctor` and `mise run doctor`, with vfkit but without gvproxy installed, which gave
+  one warning and no errors. Its failures were checked by making each condition true: a
+  project path too long for a socket, ports 2222 and 8080 in use, a vfkit without the
+  entitlement, and a missing project file. The VM checks ran against stand-in PID files and
+  listeners, not a real VM
 
 The timings are from single runs.
 
@@ -228,6 +267,10 @@ changes were run on one. The Makefile's architecture switch picks the arm64 imag
 told it's on `arm64`, which was checked by overriding `ARCH`. Not tested on Apple Silicon:
 the download of vfkit and gvproxy, and the ad-hoc signature the Makefile gives gvproxy
 as a precaution, because Apple Silicon refuses unsigned code.
+
+The doctor's Apple Silicon and Rosetta results, and its check for a non-APFS volume, were
+checked only by replacing `uname`, `sysctl` and `mount` with stand-ins that report those
+cases. It hasn't run on an Apple Silicon Mac.
 
 **Not tested on either:** the image download, because the amd64 image was copied into
 `images/` instead; and `make ssh`.

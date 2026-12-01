@@ -60,3 +60,7 @@ run = "make destroy"
 [tasks.purge]
 description = "Delete the downloaded image"
 run = "make purge"
+
+[tasks.doctor]
+description = "Check that this Mac can run the tutorial, and print fixes"
+run = "make doctor"
