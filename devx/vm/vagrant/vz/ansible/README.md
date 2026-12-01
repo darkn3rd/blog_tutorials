@@ -16,7 +16,8 @@ there is something to see once the VM is configured.
 - [Ansible](https://docs.ansible.com/)
 
 Both Apple Silicon and Intel Macs are supported. The box is published for arm64 and amd64,
-and Vagrant picks the one that matches your Mac.
+and Vagrant picks the one that matches your Mac. The steps below were last run end to end
+on an Intel Mac with macOS 26.6.2, vfkit 0.6.4, Vagrant 2.4.9 and vagrant-vz 0.1.0.
 
 Install them with Homebrew and Vagrant:
 
