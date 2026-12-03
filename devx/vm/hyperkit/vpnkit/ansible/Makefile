@@ -4,18 +4,8 @@ DISK_SIZE ?= 20G
 HTTP_PORT ?= 8080
 PROVISION ?= false
 
-HYPERKIT_REPO ?= https://github.com/moby/hyperkit.git
-HYPERKIT_REF ?= 3cb0d5475244761c61e6fd4a562702c26b46f846
-HYPERKIT_SRC := build/hyperkit-src
 HYPERKIT := build/hyperkit
-
-VPNKIT_REPO ?= https://github.com/moby/vpnkit.git
-VPNKIT_REF ?= 42340d105737658de198210f3fac377ff56c7256
-VPNKIT_SRC := build/vpnkit-src
 VPNKIT := build/vpnkit
-# vpnkit is built with OCaml. opam keeps its compiler and libraries in build/, not in your home.
-OPAMROOT := $(CURDIR)/build/opam
-OPAM_INIT_FLAGS ?= --disable-sandboxing
 
 IMAGE_BASE_URL ?= https://cloud-images.ubuntu.com/releases/26.04/release
 IMAGE_NAME := ubuntu-26.04-server-cloudimg-amd64.img
@@ -60,12 +50,17 @@ stop = if $(call alive,$(1)); then \
 	fi
 
 .DELETE_ON_ERROR:
-.PHONY: up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile image up start provision verify url ssh status halt reload destroy purge
+
+# Compile the programs, or prepare the VM's disk and seed, without starting anything.
+compile: $(HYPERKIT) $(VPNKIT)
+
+image: $(KERNEL) $(INITRD) $(DISK) $(SEED)
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
 
-start: $(HYPERKIT) $(VPNKIT) $(KERNEL) $(INITRD) $(DISK) $(SEED)
+start: compile image
 	@if $(RUNNING); then \
 		echo "VM is already running."; \
 	else \
@@ -144,35 +139,16 @@ destroy:
 	@$(call stop,$(VPNKIT_PID))
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. Its own build signs it with the hypervisor
-# entitlement. -w because current clang rejects the old code's warnings.
+# HyperKit isn't in Homebrew, so build it. The script pins the commit; override it with
+# HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
-	@test "$$(uname -m)" = x86_64 || { echo "HyperKit only runs on Intel Macs." >&2; exit 1; }
-	mkdir -p build
-	test -d $(HYPERKIT_SRC) || git clone -q $(HYPERKIT_REPO) $(HYPERKIT_SRC)
-	git -C $(HYPERKIT_SRC) checkout -q $(HYPERKIT_REF)
-	$(MAKE) -C $(HYPERKIT_SRC) clean >/dev/null
-	$(MAKE) -C $(HYPERKIT_SRC) CFLAGS_WARN=-w
-	cp $(HYPERKIT_SRC)/build/hyperkit $@
+	../../compile/hyperkit.sh build
 
-# vpnkit isn't in Homebrew and doesn't publish binaries, so build it. This installs an OCaml
-# compiler and libraries into build/opam, which takes several minutes the first time.
+# vpnkit isn't in Homebrew and doesn't publish binaries, so build it. The first build installs
+# an OCaml compiler and libraries into build/opam, which takes several minutes. Override the
+# pinned commit with VPNKIT_REF=...
 $(VPNKIT):
-	@command -v opam >/dev/null || { echo "opam is missing; install it with: brew install opam" >&2; exit 1; }
-	mkdir -p build
-	test -d $(VPNKIT_SRC) || git clone -q $(VPNKIT_REPO) $(VPNKIT_SRC)
-	git -C $(VPNKIT_SRC) checkout -q $(VPNKIT_REF)
-	cd $(VPNKIT_SRC) && \
-	export OPAMROOT=$(OPAMROOT) OPAMYES=1 OPAMCOLOR=never && \
-	{ test -d $(OPAMROOT) || opam init --bare --no-setup $(OPAM_INIT_FLAGS); } && \
-	{ test -d _opam || opam switch create ./ ocaml-base-compiler.4.14.3 --no-install; } && \
-	eval "$$(opam env --switch=./ --set-switch)" && \
-	{ opam repo list | grep -q archive-without-constraint || \
-		opam repo add archive-without-constraint git+https://github.com/tarides/moby-vpnkit-opam-repository-archive#remove-dune-upper-constraint; } && \
-	opam pin add vpnkit . --kind=path --no-action && \
-	opam install vpnkit --deps-only && \
-	dune build --profile release @install
-	cp $(VPNKIT_SRC)/_build/install/default/bin/vpnkit $@
+	../../compile/vpnkit.sh build
 
 $(IMAGE):
 	mkdir -p $(dir $@)

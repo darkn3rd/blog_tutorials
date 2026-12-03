@@ -43,9 +43,10 @@ Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missi
 mise run deps
 ```
 
-Neither HyperKit nor vpnkit is in Homebrew, and vpnkit doesn't publish binaries. The Makefile
-clones and builds both the first time you run `make up`. The vpnkit build installs an OCaml
-compiler and libraries under `build/`, not into your home folder.
+Neither HyperKit nor vpnkit is in Homebrew, and vpnkit doesn't publish binaries. The first
+time you run `make up`, the Makefile runs [`hyperkit.sh`](../../compile/hyperkit.sh) and
+[`vpnkit.sh`](../../compile/vpnkit.sh), which clone and build both into `build/`. The vpnkit build
+installs an OCaml compiler and libraries there, not into your home folder.
 
 ## Files
 
@@ -58,6 +59,7 @@ compiler and libraries under `build/`, not into your home folder.
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
 | `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
+| `../../compile/` | The scripts that build HyperKit and vpnkit; `hyperkit.sh` is shared with the base tutorial |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -75,6 +77,8 @@ The guest has no address on your network, so nothing else on your network can re
 
 | Make | mise | What it does |
 | --- | --- | --- |
+| `make compile` | `mise run compile` | Compile HyperKit and vpnkit, without starting anything |
+| `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build HyperKit and vpnkit, create or start the VM and wait for it, without the playbook |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then run the playbook |
 | `make provision` | `mise run provision` | `ansible-playbook playbook.yaml` |
@@ -113,8 +117,8 @@ same value to every later `make` command. Only the defaults were tested.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit | Clone it, check out a pinned commit and build it with `make`, which also signs it |
-| Get vpnkit | Clone it, check out a pinned commit, and build it with `opam` and `dune` in `build/` |
+| Get HyperKit | `hyperkit.sh` clones it, checks out a pinned commit and builds it with `make`, which also signs it |
+| Get vpnkit | `vpnkit.sh` clones it, checks out a pinned commit, and builds it with `opam` and `dune` in `build/` |
 | Get the image | `curl`, then check it against Ubuntu's `SHA256SUMS` |
 | Get the kernel and initrd | The same, from the image's `unpacked/` folder, because HyperKit boots a kernel directly |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |

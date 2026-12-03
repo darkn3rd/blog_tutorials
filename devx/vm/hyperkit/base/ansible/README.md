@@ -33,8 +33,8 @@ Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missi
 mise run deps
 ```
 
-HyperKit itself isn't in Homebrew. The Makefile clones and builds it for you the first time
-you run `make up`. HyperKit's own build can also use OCaml to read qcow2 disks, but the plain
+HyperKit itself isn't in Homebrew. The first time you run `make up`, the Makefile runs
+[`../../compile/hyperkit.sh`](../../compile/hyperkit.sh), which clones and builds it into `build/`. HyperKit's own build can also use OCaml to read qcow2 disks, but the plain
 build used here doesn't need it.
 
 ## Files
@@ -48,6 +48,7 @@ build used here doesn't need it.
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
 | `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
+| `../../compile/hyperkit.sh` | Builds HyperKit; shared with the vpnkit tutorial |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -55,6 +56,8 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | Make | mise | What it does |
 | --- | --- | --- |
+| `make compile` | `mise run compile` | Compile HyperKit, without starting anything |
+| `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build HyperKit, create or start the VM and wait for it, without the playbook |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then run the playbook |
 | `make provision` | `mise run provision` | `ansible-playbook playbook.yaml` |
@@ -95,7 +98,7 @@ defaults were tested.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit | Clone it, check out a pinned commit and build it with `make`, which also signs it |
+| Get HyperKit | `hyperkit.sh` clones it, checks out a pinned commit and builds it with `make`, which also signs it |
 | Get the image | `curl`, then check it against Ubuntu's `SHA256SUMS` |
 | Get the kernel and initrd | The same, from the image's `unpacked/` folder, because HyperKit boots a kernel directly |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |

@@ -3,10 +3,6 @@ MEMORY ?= 4G
 DISK_SIZE ?= 20G
 PROVISION ?= false
 
-# HyperKit's last commit, from February 2022.
-HYPERKIT_REPO ?= https://github.com/moby/hyperkit.git
-HYPERKIT_REF ?= 3cb0d5475244761c61e6fd4a562702c26b46f846
-HYPERKIT_SRC := build/hyperkit-src
 HYPERKIT := build/hyperkit
 
 IMAGE_BASE_URL ?= https://cloud-images.ubuntu.com/releases/26.04/release
@@ -51,12 +47,17 @@ KILL := sudo kill "$$(cat $(PID))"; \
 	if $(RUNNING); then sudo kill -9 "$$(cat $(PID))"; fi
 
 .DELETE_ON_ERROR:
-.PHONY: up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile image up start provision verify url ssh status halt reload destroy purge
+
+# Compile the programs, or prepare the VM's disk and seed, without starting anything.
+compile: $(HYPERKIT)
+
+image: $(KERNEL) $(INITRD) $(DISK) $(SEED)
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
 
-start: $(HYPERKIT) $(KERNEL) $(INITRD) $(DISK) $(SEED)
+start: compile image
 	@if $(RUNNING); then \
 		echo "VM is already running."; \
 	else \
@@ -121,16 +122,10 @@ destroy:
 	@if $(RUNNING); then $(KILL); fi
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. Its own build signs it with the hypervisor
-# entitlement. -w because current clang rejects the old code's warnings.
+# HyperKit isn't in Homebrew, so build it. The script pins the commit; override it with
+# HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
-	@test "$$(uname -m)" = x86_64 || { echo "HyperKit only runs on Intel Macs." >&2; exit 1; }
-	mkdir -p build
-	test -d $(HYPERKIT_SRC) || git clone -q $(HYPERKIT_REPO) $(HYPERKIT_SRC)
-	git -C $(HYPERKIT_SRC) checkout -q $(HYPERKIT_REF)
-	$(MAKE) -C $(HYPERKIT_SRC) clean >/dev/null
-	$(MAKE) -C $(HYPERKIT_SRC) CFLAGS_WARN=-w
-	cp $(HYPERKIT_SRC)/build/hyperkit $@
+	../../compile/hyperkit.sh build
 
 $(IMAGE):
 	mkdir -p $(dir $@)
