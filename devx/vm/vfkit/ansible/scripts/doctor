@@ -230,15 +230,6 @@ check_tools() {
   check_tool_source vfkit --version "runs the VM"
   check_vfkit_entitlement "$TOOL_EXE"
   check_tool_source gvproxy -version "the VM's network"
-
-  # What the Makefile uses to download, check and prepare files
-  for CMD in curl shasum truncate ssh ssh-keygen; do
-    if have "$CMD"; then
-      ok "$CMD"
-    else
-      fail "$CMD is missing; it's part of macOS"
-    fi
-  done
 }
 
 # The disk is an APFS clone (cp -c), which other file systems can't make
