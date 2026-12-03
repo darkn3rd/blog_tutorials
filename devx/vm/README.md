@@ -1,8 +1,9 @@
-# Virtual machines on macOS
+# Virtual machines on macOS and Linux
 
-Each tutorial here creates an Ubuntu virtual machine on a Mac, or on Linux for the two
-libvirt tutorials, with one VM tool, then configures it with one configuration tool. The
-`xhyve` and `hyperkit` tutorials are for Intel Macs only.
+Each tutorial here creates an Ubuntu virtual machine on a Mac or a Linux host,
+depending on the tutorial (see [Hosts](#hosts)), with one VM tool, then configures it
+with one configuration tool. The `xhyve`, `hyperkit` and `hyperkit-vpnkit` tutorials are for
+Intel Macs only.
 Folders are named by VM tool first, then by configuration tool, such as
 `vagrant/virtualbox/ansible`. Every tutorial stands on its own, with its own README.
 
@@ -14,8 +15,8 @@ tools, such as Puppet, Chef or Salt, go in folders next to `ansible`.
 
 | Folder | VM tool | Runs the VM with | Configuration |
 | --- | --- | --- | --- |
-| [`lima/ansible`](lima/ansible) | Lima | Apple's Virtualization framework | Ansible |
-| [`qemu/ansible`](qemu/ansible) | QEMU, from a Makefile | Apple's Hypervisor framework | Ansible |
+| [`lima/ansible`](lima/ansible) | Lima | Apple's Virtualization framework on macOS, QEMU with KVM on Linux | Ansible |
+| [`qemu/ansible`](qemu/ansible) | QEMU, from a Makefile | Apple's Hypervisor framework on macOS, KVM on Linux | Ansible |
 | [`krunkit/ansible`](krunkit/ansible) | krunkit (libkrun), from a Makefile, with gvproxy for the network | Apple's Hypervisor framework | Ansible |
 | [`vfkit/ansible`](vfkit/ansible) | vfkit, from a Makefile, with gvproxy for the network | Apple's Virtualization framework | Ansible |
 | [`xhyve/ansible`](xhyve/ansible) | xhyve, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
@@ -26,6 +27,7 @@ tools, such as Puppet, Chef or Salt, go in folders next to `ansible`.
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
 | [`vagrant/avf/ansible`](vagrant/avf/ansible) | Vagrant with the vagrant-provider-avf plugin | Apple's Virtualization framework | Ansible |
+| [`vagrant/vz/ansible`](vagrant/vz/ansible) | Vagrant with the vagrant-vz plugin, which runs vfkit | Apple's Virtualization framework | Ansible |
 | [`vagrant/libvirt/ansible`](vagrant/libvirt/ansible) | Vagrant with the vagrant-libvirt plugin, **on Linux** | libvirt, running QEMU with KVM | Ansible |
 
 Apple provides two frameworks for running VMs:
@@ -41,31 +43,57 @@ Apple provides two frameworks for running VMs:
   that use it, like Lima and vfkit, configure a VM rather than emulate its hardware.
 
 The `qemu`, `krunkit`, `vfkit`, `xhyve`, `hyperkit`, `hyperkit-vpnkit` and `virtualbox`
-tutorials run the VM without a VM manager, so their Makefiles do the work one would otherwise do: download the image, create
+tutorials run the VM
+without a VM manager, so their Makefiles do the work one would otherwise do: download the image, create
 the disk, set up the user with cloud-init, boot and shut down. `vagrant/qemu` and `vagrant/virtualbox` run the
 same hypervisors through Vagrant, for comparison.
 
-Two tutorials are for a Linux host, where libvirt runs QEMU with KVM.
+Two tutorials run only on Linux, where libvirt runs QEMU with KVM.
 `libvirt/ansible` has libvirt start QEMU, so its Makefile writes a domain XML file and
 runs `virsh` instead of building QEMU flags. `vagrant/libvirt/ansible` uses the same
 libvirt build of the box as `vagrant/qemu/ansible`.
+
+## Hosts
+
+| Folder | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| `lima/ansible` | Yes | x86_64, tested | No |
+| `qemu/ansible` | Apple Silicon | x86_64, tested | No |
+| `krunkit/ansible` | Apple Silicon | No | No |
+| `vfkit/ansible` | Yes | No | No |
+| `xhyve/ansible` | Intel only | No | No |
+| `virtualbox/ansible` | Apple Silicon | x86_64; not tested yet | No |
+| `hyperkit/ansible` | Intel only | No | No |
+| `hyperkit-vpnkit/ansible` | Intel only | No | No |
+| `libvirt/ansible` | No | Tested | No |
+| `vagrant/virtualbox/ansible` | Yes | Should work; not tested yet | Windows 11, tested |
+| `vagrant/qemu/ansible` | Yes | Not set up | No |
+| `vagrant/avf/ansible` | Yes, partly; see its README | No | No |
+| `vagrant/vz/ansible` | Yes | No | No |
+| `vagrant/libvirt/ansible` | No | Tested | No |
+
+`qemu/ansible` and `virtualbox/ansible` keep what differs per host in
+`platform/<OS>-<arch>.mk` files, which the Makefile includes. `krunkit`, `vfkit` and
+`vagrant/avf` use Apple's frameworks, so they can't run on Linux. On Linux, VirtualBox
+and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 
 ## How they work
 
 | Folder | How Ansible runs | Web page |
 | --- | --- | --- |
-| `lima/ansible` | `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `qemu/ansible` | `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `krunkit/ansible` | `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `vfkit/ansible` | `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `xhyve/ansible` | `ansible-playbook` from the Mac | The VM's own address, from `make url` |
-| `virtualbox/ansible` | `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `hyperkit/ansible` | `ansible-playbook` from the Mac | The VM's own address, from `make url` |
-| `hyperkit-vpnkit/ansible` | `ansible-playbook` from the Mac, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
+| `lima/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `qemu/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `krunkit/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `vfkit/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `xhyve/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
+| `virtualbox/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `hyperkit/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
+| `hyperkit-vpnkit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
-| `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Mac | <http://localhost:8080> |
-| `vagrant/avf/ansible` | `ansible-playbook` from the Mac; the provider can't provision | The VM's own address, from `make url` |
+| `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
+| `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
+| `vagrant/avf/ansible` | `ansible-playbook` from the host; the provider can't provision | The VM's own address, from `make url` |
+| `vagrant/vz/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `vagrant/libvirt/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Linux host | <http://localhost:8080> |
 
 `hyperkit/ansible` is for Intel Macs only. It needs `sudo`, and the VM gets its own address
@@ -100,7 +128,7 @@ the guest, and has no `localhost` port or shared folder. Its README has the deta
   | `make purge` | Delete the downloaded image or box |
 
   The Ansible tutorials for Vagrant that can provision through Vagrant also have
-  `make playbook`, which runs `ansible-playbook` from the Mac instead.
+  `make playbook`, which runs `ansible-playbook` from the host instead.
 - **A `mise.toml`** with `mise run deps` to install whatever is missing, `mise run versions`,
   and a task for each make target.
 
