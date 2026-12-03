@@ -211,21 +211,26 @@ grep -B1 -A4 'name=dev' /var/db/dhcpd_leases
 
 ## Tested
 
-The build has since moved to `../../compile`. After that move, on macOS 26.7.3, compiling,
-`make image`, `make doctor` and `mise run versions` were run, but the VM wasn't booted and the
-Ubuntu downloads, now a mise task, weren't run. The results below are from before the move.
-
-On macOS 26.6.2, an Intel Core i5-1038NG7, Ubuntu 26.04.1, xhyve at the pinned commit,
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, xhyve at the pinned commit,
 Ansible core 2.21, `qemu-img` 11.0.1:
 
-- Building and signing xhyve, and downloading and checking the image, kernel and initrd
-- A fresh `make up PROVISION=true`, which took 83 seconds once the downloads were cached,
-  with the page returning `200 OK` and the guest disk grown to 19 GB
+- Building and signing xhyve with `../../compile`
+- `make up PROVISION=true` on a new VM, with the page returning `200 OK` and the guest disk
+  grown to 19 GB
 - `make provision` a second time, which reported `changed=0`
-- `make halt`, which took 3 seconds, `make up` from a stopped VM, and `make reload`
-- `make destroy`, which left no xhyve process behind
-- `mise run deps` and `mise run versions`
+- `make halt` (4 seconds), `make up` from a stopped VM (15 seconds) and `make reload`
+  (19 seconds)
+- `make destroy` on a running VM, which killed xhyve with `sudo` and left no process behind
+- `make doctor` and `mise run versions`
 
-Not tested: `make ssh`, `make purge`, the `halt` fallback that kills xhyve, changing
-`CPUS`, `MEMORY` or `DISK_SIZE`, a different subnet, and any Mac other than the one above.
-The timings are from single runs.
+On macOS 26.6.2, with an earlier version of this project that downloaded with `curl` in the
+Makefile:
+
+- Downloading and checking the image, kernel and initrd
+- A fresh `make up PROVISION=true`, which took 83 seconds once the downloads were cached
+- `mise run deps`
+
+Not tested: the downloads as they are now, a mise task (the files were copied into `images/`);
+`make ssh`; `make purge`; the `halt` fallback that kills xhyve; changing `CPUS`, `MEMORY` or
+`DISK_SIZE`; a different subnet; and any Mac other than the one above. The timings are from
+single runs.
