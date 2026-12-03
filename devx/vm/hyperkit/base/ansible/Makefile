@@ -2,6 +2,9 @@ CPUS ?= 2
 MEMORY ?= 4G
 DISK_SIZE ?= 20G
 PROVISION ?= false
+# Downloads are mise tasks (see mise.toml)
+MISE ?= mise
+NEED_MISE = command -v $(MISE) >/dev/null || { echo "mise is missing; install it with: brew install mise" >&2; exit 1; }
 
 HYPERKIT := build/hyperkit
 
@@ -47,12 +50,18 @@ KILL := sudo kill "$$(cat $(PID))"; \
 	if $(RUNNING); then sudo kill -9 "$$(cat $(PID))"; fi
 
 .DELETE_ON_ERROR:
-.PHONY: compile image up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile fetch image doctor up start provision verify url ssh status halt reload destroy purge
 
 # Compile the programs, or prepare the VM's disk and seed, without starting anything.
 compile: $(HYPERKIT)
 
 image: $(KERNEL) $(INITRD) $(DISK) $(SEED)
+
+# Download Ubuntu without preparing a disk.
+fetch: $(IMAGE) $(KERNEL) $(INITRD)
+
+doctor:
+	@scripts/doctor
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
@@ -122,21 +131,19 @@ destroy:
 	@if $(RUNNING); then $(KILL); fi
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. The script pins the commit; override it with
-# HYPERKIT_REF=... on the make command line.
+# HyperKit isn't in Homebrew, so build it. ../../compile/Makefile pins the commit; override it
+# with HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
-	../../compile/hyperkit.sh build
+	$(MAKE) --no-print-directory -C ../../compile hyperkit OUT_DIR=$(CURDIR)/build
 
 $(IMAGE):
-	mkdir -p $(dir $@)
-	curl -fL --progress-bar -o $@ $(IMAGE_BASE_URL)/$(IMAGE_NAME)
-	curl -fsSL $(IMAGE_BASE_URL)/SHA256SUMS | grep ' \*$(IMAGE_NAME)$$' | sed 's| \*.*|  $@|' | shasum -a 256 -c
+	@$(NEED_MISE)
+	URL=$(IMAGE_BASE_URL)/$(IMAGE_NAME) DEST=$@ $(MISE) run download
 
 # HyperKit boots the kernel directly, so it needs them as separate files.
 $(KERNEL) $(INITRD):
-	mkdir -p $(dir $@)
-	curl -fL --progress-bar -o $@ $(IMAGE_BASE_URL)/unpacked/$(notdir $@)
-	curl -fsSL $(IMAGE_BASE_URL)/unpacked/SHA256SUMS | grep ' \*$(notdir $@)$$' | sed 's| \*.*|  $@|' | shasum -a 256 -c
+	@$(NEED_MISE)
+	URL=$(IMAGE_BASE_URL)/unpacked/$(notdir $@) DEST=$@ $(MISE) run download
 
 # Ubuntu publishes qcow2, and HyperKit only reads raw disks. The guest grows its filesystem
 # into the extra space on first boot.

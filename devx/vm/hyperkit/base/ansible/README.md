@@ -21,34 +21,38 @@ commit was in February 2022. Read [Things to know](#things-to-know) before you r
   format HyperKit reads
 - [Ansible](https://docs.ansible.com/)
 
-Install the last two with Homebrew:
+- [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
+
+Install mise with Homebrew, then let it install whichever of the others are missing:
 
 ```bash
-brew install qemu ansible
-```
-
-Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missing:
-
-```bash
+brew install mise
 mise run deps
 ```
 
+Then check the Mac. The doctor changes nothing, and prints the commands that fix what's wrong:
+
+```bash
+make doctor
+```
+
 HyperKit itself isn't in Homebrew. The first time you run `make up`, the Makefile runs
-[`../../compile/hyperkit.sh`](../../compile/hyperkit.sh), which clones and builds it into `build/`. HyperKit's own build can also use OCaml to read qcow2 disks, but the plain
-build used here doesn't need it.
+[`../../compile/Makefile`](../../compile/Makefile), which fetches the source with mise and builds it into `build/`. HyperKit's own build can also use
+OCaml to read qcow2 disks, but the plain build used here doesn't need it.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `Makefile` | Builds HyperKit, downloads the image, creates the disk and seed, starts and stops the VM |
+| `Makefile` | Builds HyperKit, creates the disk and seed, starts and stops the VM |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `playbook.yaml` | The Ansible playbook that configures the VM |
 | `inventory.yaml` | Tells Ansible how to reach the VM, in the `web` group |
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
-| `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
-| `../../compile/hyperkit.sh` | Builds HyperKit; shared with the vpnkit tutorial |
+| `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
+| `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
+| `../../compile/` | Its `Makefile` builds HyperKit and its `mise.toml` fetches the source; shared with the vpnkit tutorial |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -56,6 +60,10 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | Make | mise | What it does |
 | --- | --- | --- |
+| | `mise run deps` | Install whichever tools are missing, with Homebrew |
+| | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
+| `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
 | `make compile` | `mise run compile` | Compile HyperKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build HyperKit, create or start the VM and wait for it, without the playbook |
@@ -98,8 +106,8 @@ defaults were tested.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit | `hyperkit.sh` clones it, checks out a pinned commit and builds it with `make`, which also signs it |
-| Get the image | `curl`, then check it against Ubuntu's `SHA256SUMS` |
+| Get HyperKit | `compile/mise.toml` clones it at a pinned commit, and `compile/Makefile` builds it with `make`, which also signs it |
+| Get the image | `mise run download`: `curl`, then check it against Ubuntu's `SHA256SUMS` |
 | Get the kernel and initrd | The same, from the image's `unpacked/` folder, because HyperKit boots a kernel directly |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
 | Set up the guest user | A generated SSH key and a cloud-init seed ISO made with `hdiutil` |

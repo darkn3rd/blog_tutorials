@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can compile HyperKit and vpnkit
+#
+#   ./doctor          # or: make doctor, mise run doctor
+#   NO_COLOR=1 ./doctor
+#
+# Looks in OUT_DIR (build/ by default). Changes nothing. Exits 1 if any check fails.
+
+set -u
+
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/doctor.sh
+source "$HERE/lib/doctor.sh"
+
+OUT=${OUT_DIR:-$HERE/build}
+
+check_platform
+check_hyperkit_build "$OUT" "make -C $HERE hyperkit"
+check_vpnkit_build "$OUT" "make -C $HERE vpnkit"
+summary

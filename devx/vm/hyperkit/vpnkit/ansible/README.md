@@ -31,35 +31,40 @@ rely on this.
   vpnkit's README also lists `wget` and `dylibbundler`. All four were installed when it was
   built here, so it's unknown whether it needs the last two.
 
-Install them with Homebrew:
+- [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
+
+Install mise with Homebrew, then let it install whichever of the others are missing:
 
 ```bash
-brew install qemu ansible opam pkgconf
-```
-
-Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missing:
-
-```bash
+brew install mise
 mise run deps
 ```
 
+Then check the Mac. The doctor changes nothing, and prints the commands that fix what's wrong:
+
+```bash
+make doctor
+```
+
 Neither HyperKit nor vpnkit is in Homebrew, and vpnkit doesn't publish binaries. The first
-time you run `make up`, the Makefile runs [`hyperkit.sh`](../../compile/hyperkit.sh) and
-[`vpnkit.sh`](../../compile/vpnkit.sh), which clone and build both into `build/`. The vpnkit build
-installs an OCaml compiler and libraries there, not into your home folder.
+time you run `make up`, the Makefile runs
+[`../../compile/Makefile`](../../compile/Makefile), which fetches both sources with mise and
+builds them into `build/`. Setting up vpnkit installs an OCaml compiler and libraries there, not into
+your home folder.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `Makefile` | Builds HyperKit and vpnkit, downloads the image, creates the disk and seed, starts and stops everything |
+| `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `playbook.yaml` | The Ansible playbook that configures the VM |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
-| `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
-| `../../compile/` | The scripts that build HyperKit and vpnkit; `hyperkit.sh` is shared with the base tutorial |
+| `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
+| `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
+| `../../compile/` | Its `Makefile` builds HyperKit and vpnkit and its `mise.toml` fetches and sets up; HyperKit is shared with the base tutorial |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -77,6 +82,10 @@ The guest has no address on your network, so nothing else on your network can re
 
 | Make | mise | What it does |
 | --- | --- | --- |
+| | `mise run deps` | Install whichever tools are missing, with Homebrew |
+| | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
+| `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
 | `make compile` | `mise run compile` | Compile HyperKit and vpnkit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build HyperKit and vpnkit, create or start the VM and wait for it, without the playbook |
@@ -117,9 +126,9 @@ same value to every later `make` command. Only the defaults were tested.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit | `hyperkit.sh` clones it, checks out a pinned commit and builds it with `make`, which also signs it |
-| Get vpnkit | `vpnkit.sh` clones it, checks out a pinned commit, and builds it with `opam` and `dune` in `build/` |
-| Get the image | `curl`, then check it against Ubuntu's `SHA256SUMS` |
+| Get HyperKit | `compile/mise.toml` clones it at a pinned commit, and `compile/Makefile` builds it with `make`, which also signs it |
+| Get vpnkit | `compile/mise.toml` clones it and sets up `opam` in `build/`, and `compile/Makefile` builds it with `dune` |
+| Get the image | `mise run download`: `curl`, then check it against Ubuntu's `SHA256SUMS` |
 | Get the kernel and initrd | The same, from the image's `unpacked/` folder, because HyperKit boots a kernel directly |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
 | Set up the guest user | A generated SSH key and a cloud-init seed ISO made with `hdiutil` |
@@ -219,8 +228,7 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 
 ### The vpnkit build fails
 
-Run `make build/vpnkit` again to see opam's output, and check that `opam` and `pkg-config` are
-installed. A failed build leaves `build/vpnkit-src` and `build/opam` behind, and the Makefile
+Run `make doctor`, then `make build/vpnkit` again to see opam's output. A failed build leaves `build/vpnkit-src` and `build/opam` behind, and the Makefile
 skips the steps that already finished, so the next try should continue from there, but that
 wasn't tested. `make purge` starts over.
 

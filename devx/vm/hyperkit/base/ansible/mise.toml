@@ -1,4 +1,5 @@
-# The Makefile builds the VM from file dependencies, so the VM tasks here run make.
+# Dependencies, downloads and setup are here. The Makefile builds and runs the VM, so the VM
+# tasks here run make, and make runs the download task when a file is missing.
 
 [tasks.deps]
 description = "Install qemu-img and Ansible if they're missing, and check for the Command Line Tools"
@@ -17,6 +18,35 @@ printf "%-14s%s\n" \
   qemu-img: $(qemu-img --version | sed -n '1s/.*version \([^ ]*\).*/\1/p') \
   ansible-core: $(ansible --version | sed -n '1s/.* //; 1s/]//p')
 '''
+
+[tasks.fetch]
+description = "Download Ubuntu's image, kernel and initrd"
+run = "make fetch"
+
+# The Makefile runs this for each file it needs
+[tasks.download]
+description = "Download URL to DEST, checked against the SHA256SUMS beside it"
+hide = true
+raw = true
+run = '''
+set -eu
+: "${URL:?set URL}" "${DEST:?set DEST}"
+mkdir -p "$(dirname "$DEST")"
+curl -fL --progress-bar -o "$DEST.part" "$URL"
+sum="$(curl -fsSL "${URL%/*}/SHA256SUMS" | awk -v f="*${URL##*/}" '$2 == f { print $1 }')"
+echo "$sum  $DEST.part" | shasum -a 256 -c - >/dev/null ||
+  { echo "checksum failed for $DEST.part" >&2; exit 1; }
+mv "$DEST.part" "$DEST"
+'''
+
+[tasks.setup]
+description = "Install, compile, download and prepare the VM's files, without starting it"
+depends = ["deps"]
+run = "make compile image"
+
+[tasks.doctor]
+description = "Check that this Mac can run the tutorial, and print fixes"
+run = "make doctor"
 
 [tasks.compile]
 description = "Compile HyperKit from source"
