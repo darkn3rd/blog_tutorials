@@ -44,16 +44,48 @@ version_of() { grep -Eo '[0-9]+(\.[0-9]+)+' <<<"$1" | head -1; }
 # True if the PID file names a live process of yours
 pid_running() { [[ -f $1 ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
 
-# check_cmd CMD WHY FIX: report CMD's version, or record its fix
+# fix_install CMD: how to get CMD on this Mac. Homebrew if it's installed,
+# else MacPorts, else the tool's own install page.
+fix_install() {
+  local -r CMD=$1
+  local BREW="" PORT="" URL=""
+  case $CMD in
+    mise)
+      BREW=mise PORT=mise
+      URL=https://mise.jdx.dev/installing-mise.html
+      ;;
+    qemu-img)
+      BREW=qemu PORT=qemu
+      ;;
+    ansible-playbook)
+      BREW=ansible
+      PORT='py313-ansible && sudo port select --set ansible py313-ansible'
+      URL=https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html
+      ;;
+  esac
+  if have brew; then
+    fix "brew install $BREW"
+  elif have port && [[ -n $PORT ]]; then
+    fix "sudo port install $PORT"
+  else
+    if ! have port; then
+      fix "no package manager found: Homebrew (https://brew.sh) is the easiest," \
+        "or MacPorts (https://www.macports.org/install.php)"
+    fi
+    fix "$CMD: ${URL:-comes from Homebrew or MacPorts}"
+  fi
+}
+
+# check_cmd CMD WHY: report CMD's version, or how to install it
 check_cmd() {
-  local -r CMD=$1 WHY=$2 FIX=$3
+  local -r CMD=$1 WHY=$2
   local VERSION
   if have "$CMD"; then
     VERSION=$(version_of "$("$CMD" --version 2>&1 | head -1)")
     ok "$CMD${VERSION:+ $VERSION}"
   else
     fail "$CMD not found ($WHY)"
-    fix "$FIX"
+    fix_install "$CMD"
     TOOLS_MISSING=1
   fi
 }
@@ -83,15 +115,10 @@ check_platform() {
   fi
 }
 
-# Homebrew, mise and the Command Line Tools: every doctor needs them
+# mise and the Command Line Tools: every doctor needs them
 check_base_tools() {
   section "Tools"
-  if have brew; then
-    ok "Homebrew $(version_of "$(brew --version 2>/dev/null | head -1)")"
-  else
-    warn "Homebrew not found; the fixes below use it (https://brew.sh)"
-  fi
-  check_cmd mise "the Makefiles use it to download" "brew install mise"
+  check_cmd mise "the Makefiles use it to download"
   if xcode-select -p >/dev/null 2>&1; then
     ok "Command Line Tools"
   else
@@ -102,8 +129,8 @@ check_base_tools() {
 
 check_vm_tools() {
   check_base_tools
-  check_cmd qemu-img "converts Ubuntu's qcow2 image to a raw disk" "brew install qemu"
-  check_cmd ansible-playbook "provisions the VM" "brew install ansible"
+  check_cmd qemu-img "converts Ubuntu's qcow2 image to a raw disk"
+  check_cmd ansible-playbook "provisions the VM"
 }
 
 # check_xhyve_build BINARY HOW_TO_COMPILE
@@ -190,7 +217,8 @@ summary() {
   local -r DIR=$1
   echo
   # the project's mise.toml installs the missing tools
-  if ((TOOLS_MISSING)) && grep -q '^\[tasks.deps\]' "$DIR/mise.toml" 2>/dev/null && have mise; then
+  if ((TOOLS_MISSING)) && grep -q '^\[tasks.deps\]' "$DIR/mise.toml" 2>/dev/null &&
+    have brew && have mise; then
     # ${FIXES[@]+...} keeps bash 3.2 happy under `set -u` when the array is empty
     FIXES=("mise -C $DIR run deps   # installs qemu and Ansible" ${FIXES[@]+"${FIXES[@]}"})
   fi

@@ -186,12 +186,15 @@ pass it the same values you pass to `make`.
 | Section | Checks |
 | --- | --- |
 | Platform | macOS 13 or later, hardware virtualization, Apple Silicon or Intel, and whether the terminal runs under Rosetta, which would make the Makefile pick the wrong image |
-| Tools | Homebrew, `qemu-img`, `ansible-playbook`, which `vfkit` and `gvproxy` the Makefile will use and its version, and vfkit's virtualization entitlement |
+| Tools | `qemu-img`, `ansible-playbook`, which `vfkit` and `gvproxy` the Makefile will use and its version, and vfkit's virtualization entitlement |
 | Disk and ports | The project is on APFS, which `cp -c` needs; socket paths fit macOS's limit; ports 2222 and 8080 are free; the image is downloaded; free disk space |
 | Project | `Makefile`, `cloud-init/`, playbook, inventory and `site/` |
 | VM | Its state; if it's running, whether vfkit and gvproxy both run and whether SSH and the web page answer |
 
-The fixes depend on the Mac. On Apple Silicon it suggests `brew install podman` for vfkit
+To install a missing tool, it suggests Homebrew if you have it, else MacPorts, else the
+tool's install page. It offers `mise run deps` only with Homebrew, which that task uses.
+
+The fixes also depend on the Mac. On Apple Silicon it suggests `brew install podman` for vfkit
 and gvproxy; on Intel it doesn't, because Podman's formula isn't available there and
 `make up` downloads them. A missing vfkit or gvproxy is a warning, not a failure, for the
 same reason.
