@@ -206,21 +206,24 @@ grep -B1 -A4 'name=dev' /var/db/dhcpd_leases
 
 ## Tested
 
-On macOS 26.6.2, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit at the pinned commit,
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit at the pinned commit,
 Ansible core 2.21, `qemu-img` 11.0.1:
 
-- Building HyperKit, which signs itself
-- A fresh `make up PROVISION=true`, with the page returning `200 OK` and the guest disk grown
-  to 19 GB
+- Building HyperKit with `../../compile`, which signs it
+- A fresh `make up PROVISION=true`, which took 71 seconds with the build and downloads done,
+  with the page returning `200 OK` and the guest disk grown to 19 GB
 - `make provision` a second time, which reported `changed=0`
+- `make halt` (4 seconds), `make up` from a stopped VM (16 seconds) and `make reload`
+  (22 seconds)
+- `make destroy` on a running VM, which killed HyperKit with `sudo` and left no process behind
+- `make doctor`
+
+On macOS 26.6.2, before this project moved to this folder:
+
 - The guest staying up through 3 minutes idle, with the page still served
-- `make halt`, which took 3 seconds, `make up` from a stopped VM, which took 41 seconds
-  including typing the password, and `make reload`, which took 20 seconds
-- `make destroy`, which took 5 seconds and left no HyperKit process behind
 - `mise run deps` and `mise run versions`
 
 Not tested: the downloads, because the image, kernel and initrd were copied into `images/`
 instead; `make ssh`; `make purge`; the `halt` fallback that kills HyperKit; running without
-root; changing `CPUS`, `MEMORY` or `DISK_SIZE`; a longer
-run than a few minutes; and any Mac other than the one above. The timings are from single
-runs.
+root; changing `CPUS`, `MEMORY` or `DISK_SIZE`; a longer run than a few minutes; and any Mac
+other than the one above. The timings are from single runs.

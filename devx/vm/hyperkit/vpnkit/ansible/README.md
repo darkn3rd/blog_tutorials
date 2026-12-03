@@ -234,26 +234,23 @@ wasn't tested. `make purge` starts over.
 
 ## Tested
 
-On macOS 26.6.2, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and vpnkit at the pinned
-commits, Ansible core 2.21, `qemu-img` 11.0.1:
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and vpnkit at the pinned
+commits, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user:
 
-- Building HyperKit and vpnkit with the Makefile from nothing, with no `sudo` and no password
-  prompt anywhere. vpnkit took about 9 minutes.
-- Booting the guest as a normal user with no network card, before vpnkit was added
-- `make up PROVISION=true`, which ran Ansible with `failed=0` over the vsock socket, installing
-  nginx through vpnkit's network
+- Building HyperKit and vpnkit with `../../compile` from nothing, in 9 minutes
+- A fresh `make up PROVISION=true`, which took 62 seconds with the builds and downloads done,
+  installing nginx through vpnkit's network over the vsock socket
 - `make verify`, which returned `200 OK` from nginx through the `localhost:8080` tunnel, and
   the guest disk grown to 19 GB
 - `make provision` a second time, which reported `changed=0`
-- The guest staying up through 3 minutes idle, with the page still served
-- `make halt`, which took 3 seconds and left no HyperKit, vpnkit or tunnel process, `make up`
-  from a stopped VM, which took 16 seconds, and `make reload`, which took 20 seconds
-- `make destroy`, which took 4 seconds and left no process behind
-- `mise run deps` and `mise run versions`
+- `make halt` (4 seconds), `make up` from a stopped VM (18 seconds), `make reload`
+  (22 seconds) and `make destroy`, which left no HyperKit, vpnkit or tunnel process
+- `make doctor` and `mise run versions`
 
-The first full run started no port forward, because of a mistake in the Makefile's check for
-one, which is fixed. A second `make up` started it. The results above after that point are from
-the fixed Makefile.
+On macOS 26.6.2, before this project moved to this folder:
+
+- The guest staying up through 3 minutes idle, with the page still served
+- `mise run deps`
 
 Not tested: the downloads, because the image, kernel and initrd were copied into `images/`
 instead; `make ssh`; `make purge`; the `halt` fallback that kills HyperKit; opam with its build
