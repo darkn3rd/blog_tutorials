@@ -19,34 +19,38 @@ xhyve is a minimal project whose last commit was in October 2021. Read
 - [QEMU](https://www.qemu.org/), only for `qemu-img`, which converts the image to the raw
   format xhyve reads
 - [Ansible](https://docs.ansible.com/)
+- [mise](https://mise.jdx.dev/), which the Makefiles use to download things
 
-Install the last two with Homebrew:
-
-```bash
-brew install qemu ansible
-```
-
-Or, if you use [mise](https://mise.jdx.dev/), let it install whichever are missing:
+Install mise with Homebrew, then let it install whichever of the others are missing:
 
 ```bash
+brew install mise
 mise run deps
 ```
 
-xhyve itself isn't in Homebrew. The Makefile clones, builds and signs it for you the first
-time you run `make up`.
+Then check the Mac. The doctor changes nothing, and prints the commands that fix what's wrong:
+
+```bash
+make doctor
+```
+
+xhyve itself isn't in Homebrew. The first time you run `make up`, the Makefile runs
+[`../../compile/Makefile`](../../compile/Makefile), which clones, builds and signs it into
+`build/`.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `Makefile` | Builds xhyve, downloads the image, creates the disk and seed, starts and stops the VM |
-| `hypervisor.entitlements` | The one entitlement xhyve is signed with, so macOS lets it use the Hypervisor framework |
+| `Makefile` | Creates the disk and seed, starts and stops the VM |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `playbook.yaml` | The Ansible playbook that configures the VM |
 | `inventory.yaml` | Tells Ansible how to reach the VM, in the `web` group |
 | `ansible.cfg` | Ansible settings |
 | `site/` | The web page and web server config that the playbook copies into the VM |
-| `mise.toml` | `deps` and `versions`, plus mise tasks that run the Makefile |
+| `mise.toml` | `deps`, `versions` and the Ubuntu downloads, plus tasks that run the Makefile |
+| `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
+| `../../compile/` | Builds xhyve and signs it with `hypervisor.entitlements`. Keep it with this folder if you copy it elsewhere |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -54,6 +58,12 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | Make | mise | What it does |
 | --- | --- | --- |
+| | `mise run deps` | Install whichever tools are missing, with Homebrew |
+| | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
+| `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
+| `make compile` | `mise run compile` | Compile xhyve |
+| `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed |
 | `make up` | `mise run up` | Build xhyve, create or start the VM and wait for it, without the playbook |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then run the playbook |
 | `make provision` | `mise run provision` | `ansible-playbook playbook.yaml` |
@@ -94,8 +104,8 @@ defaults were tested.
 
 | Job | How |
 | --- | --- |
-| Get xhyve | Clone it, check out a pinned commit, build it with `make` and sign it with `codesign` |
-| Get the image | `curl`, then check it against Ubuntu's `SHA256SUMS` |
+| Get xhyve | `compile/mise.toml` clones it at a pinned commit, and `compile/Makefile` builds it with `make` and signs it with `codesign` |
+| Get the image | `mise run download`: `curl`, then check it against Ubuntu's `SHA256SUMS` |
 | Get the kernel and initrd | The same, from the image's `unpacked/` folder, because xhyve boots a kernel directly |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
 | Set up the guest user | A generated SSH key and a cloud-init seed ISO made with `hdiutil` |
@@ -122,7 +132,7 @@ changes and Ansible reports `changed=0`, and the handler doesn't run.
 - **xhyve is pinned to an older commit on purpose.** Its newest commit, from October 2021,
   replaced the timer code with libdispatch. With that commit the guest froze, with xhyve idle,
   in every run on the test Mac, at different points in the boot. The commit before it booted
-  and ran through all the tests below. The Makefile pins that one with `XHYVE_REF`. One
+  and ran through all the tests below. `compile/mise.toml` pins that one, and `XHYVE_REF` overrides it. One
   earlier diagnostic run on it also froze, about 90 seconds in, while packet captures were
   scrolling past on the console, and its cause wasn't found. The theory behind the freeze is a
   guess: a timer interrupt that never wakes the guest.
@@ -200,6 +210,10 @@ grep -B1 -A4 'name=dev' /var/db/dhcpd_leases
 ```
 
 ## Tested
+
+The build has since moved to `../../compile`. After that move, on macOS 26.7.3, compiling,
+`make image`, `make doctor` and `mise run versions` were run, but the VM wasn't booted and the
+Ubuntu downloads, now a mise task, weren't run. The results below are from before the move.
 
 On macOS 26.6.2, an Intel Core i5-1038NG7, Ubuntu 26.04.1, xhyve at the pinned commit,
 Ansible core 2.21, `qemu-img` 11.0.1:

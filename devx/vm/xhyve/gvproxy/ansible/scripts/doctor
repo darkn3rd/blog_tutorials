@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can run the xhyve and gvproxy tutorial
+#
+#   scripts/doctor    # or: make doctor, mise run doctor
+#
+# HTTP_PORT and SSH_PORT are read from the environment, as the Makefile reads them.
+# Changes nothing. Exits 1 if any check fails.
+
+set -u
+
+DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=../../../compile/lib/doctor.sh
+source "$DIR/../../compile/lib/doctor.sh"
+
+HTTP_PORT=${HTTP_PORT:-8080}
+SSH_PORT=${SSH_PORT:-2222}
+
+# True if the PID file names a live process
+alive() { [[ -s $1 ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
+
+check_platform
+check_vm_tools
+check_xhyve_build "$DIR/build/xhyve-vpnkit" "make -C $DIR compile"
+check_gvproxy "$DIR/build" "make -C $DIR compile"
+check_downloads "$DIR"
+
+section "VM"
+SOCK="$DIR/.vm/net.sock"
+if ((${#SOCK} > 103)); then
+  fail "socket path is ${#SOCK} characters, and macOS allows 103: $SOCK"
+  fix "move this folder somewhere with a shorter path"
+fi
+if alive "$DIR/.vm/xhyve.pid"; then
+  ok "running (pid $(cat "$DIR/.vm/xhyve.pid"))"
+  if alive "$DIR/.vm/gvproxy.pid"; then
+    ok "gvproxy is running"
+  else
+    fail "gvproxy is not running"
+    fix "make -C $DIR reload"
+  fi
+  if curl -fsS --max-time 5 -o /dev/null "http://localhost:$HTTP_PORT" 2>/dev/null; then
+    ok "web page answers on port $HTTP_PORT"
+  else
+    warn "no web page on port $HTTP_PORT yet"
+    fix "make -C $DIR provision"
+  fi
+else
+  if [[ -f $DIR/.vm/disk.raw ]]; then
+    ok "stopped"
+  else
+    ok "not created yet: make up"
+  fi
+  for PORT in "$HTTP_PORT" "$SSH_PORT"; do
+    if /usr/bin/nc -z -G 1 127.0.0.1 "$PORT" >/dev/null 2>&1; then
+      fail "port $PORT is in use"
+      fix "lsof -nP -iTCP:$PORT -sTCP:LISTEN    # or choose another: HTTP_PORT=, SSH_PORT="
+    else
+      ok "port $PORT is free"
+    fi
+  done
+fi
+
+summary

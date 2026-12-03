@@ -138,8 +138,20 @@ check_vpnkit_build() {
   fix "$HOW"
 }
 
+# check_gvproxy OUT_DIR HOW_TO_FETCH
+check_gvproxy() {
+  local -r BIN=$1/gvproxy HOW=$2
+  section "gvproxy"
+  if [[ -x $BIN ]]; then
+    ok "$("$BIN" -version 2>/dev/null): $BIN"
+  else
+    warn "not downloaded yet"
+    fix "$HOW"
+  fi
+}
+
 # ---------------------------------------------------------------------
-# Checks both tutorials share
+# Checks the tutorials share
 # ---------------------------------------------------------------------
 
 check_vm_tools() {

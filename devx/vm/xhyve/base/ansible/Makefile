@@ -2,12 +2,10 @@ CPUS ?= 2
 MEMORY ?= 4G
 DISK_SIZE ?= 20G
 PROVISION ?= false
+# Downloads are mise tasks (see mise.toml)
+MISE ?= mise
+NEED_MISE = command -v $(MISE) >/dev/null || { echo "mise is missing; install it with: brew install mise" >&2; exit 1; }
 
-# xhyve's newest commit, which swaps its timers for libdispatch, freezes the guest at
-# random. This is the commit before it.
-XHYVE_REPO ?= https://github.com/machyve/xhyve.git
-XHYVE_REF ?= 0d6ab4201fa46cfc95c59d30f42b25fd7b26b38f
-XHYVE_SRC := build/xhyve-src
 XHYVE := build/xhyve
 
 IMAGE_BASE_URL ?= https://cloud-images.ubuntu.com/releases/26.04/release
@@ -52,12 +50,23 @@ KILL := sudo kill "$$(cat $(PID))"; \
 	if $(RUNNING); then sudo kill -9 "$$(cat $(PID))"; fi
 
 .DELETE_ON_ERROR:
-.PHONY: up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile fetch image doctor up start provision verify url ssh status halt reload destroy purge
+
+# Compile xhyve, or prepare the VM's disk and seed, without starting anything.
+compile: $(XHYVE)
+
+image: $(KERNEL) $(INITRD) $(DISK) $(SEED)
+
+# Download Ubuntu without preparing a disk.
+fetch: $(IMAGE) $(KERNEL) $(INITRD)
+
+doctor:
+	@scripts/doctor
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
 
-start: $(XHYVE) $(KERNEL) $(INITRD) $(DISK) $(SEED)
+start: compile image
 	@if $(RUNNING); then \
 		echo "VM is already running."; \
 	else \
@@ -122,28 +131,19 @@ destroy:
 	@if $(RUNNING); then $(KILL); fi
 	rm -rf $(VM_DIR)
 
-# xhyve isn't in Homebrew, so build it. Without the hypervisor entitlement macOS denies it
-# the Hypervisor framework, so sign it. -w because current clang rejects the old code's warnings.
-$(XHYVE): hypervisor.entitlements
-	@test "$$(uname -m)" = x86_64 || { echo "xhyve only runs on Intel Macs." >&2; exit 1; }
-	mkdir -p build
-	test -d $(XHYVE_SRC) || git clone -q $(XHYVE_REPO) $(XHYVE_SRC)
-	git -C $(XHYVE_SRC) checkout -q $(XHYVE_REF)
-	$(MAKE) -C $(XHYVE_SRC) clean >/dev/null
-	$(MAKE) -C $(XHYVE_SRC) CFLAGS_WARN=-w
-	cp $(XHYVE_SRC)/build/xhyve $@
-	codesign --force -s - --entitlements hypervisor.entitlements $@
+# xhyve isn't in Homebrew, so build it. ../../compile/mise.toml pins the commit; override it
+# with XHYVE_REF=... on the make command line.
+$(XHYVE):
+	$(MAKE) --no-print-directory -C ../../compile xhyve OUT_DIR=$(CURDIR)/build
 
 $(IMAGE):
-	mkdir -p $(dir $@)
-	curl -fL --progress-bar -o $@ $(IMAGE_BASE_URL)/$(IMAGE_NAME)
-	curl -fsSL $(IMAGE_BASE_URL)/SHA256SUMS | grep ' \*$(IMAGE_NAME)$$' | sed 's| \*.*|  $@|' | shasum -a 256 -c
+	@$(NEED_MISE)
+	URL=$(IMAGE_BASE_URL)/$(IMAGE_NAME) DEST=$@ $(MISE) run download
 
 # xhyve boots the kernel directly, so it needs them as separate files.
 $(KERNEL) $(INITRD):
-	mkdir -p $(dir $@)
-	curl -fL --progress-bar -o $@ $(IMAGE_BASE_URL)/unpacked/$(notdir $@)
-	curl -fsSL $(IMAGE_BASE_URL)/unpacked/SHA256SUMS | grep ' \*$(notdir $@)$$' | sed 's| \*.*|  $@|' | shasum -a 256 -c
+	@$(NEED_MISE)
+	URL=$(IMAGE_BASE_URL)/unpacked/$(notdir $@) DEST=$@ $(MISE) run download
 
 # Ubuntu publishes qcow2, and xhyve only reads raw disks. The guest grows its filesystem
 # into the extra space on first boot.

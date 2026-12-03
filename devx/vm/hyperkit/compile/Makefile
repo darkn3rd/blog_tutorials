@@ -1,7 +1,8 @@
-# Compile HyperKit and vpnkit from source. Neither is in Homebrew.
+# Compile HyperKit and vpnkit from source, and download gvproxy. None is in Homebrew.
 #
-#   make                    compile both into build/
+#   make                    compile both and fetch gvproxy into build/
 #   make hyperkit           compile one
+#   make gvproxy            fetch gvproxy, which is published as a binary
 #   make OUT_DIR=DIR ...    compile into DIR instead
 #   make doctor             check what's needed, and print fixes
 #
@@ -19,11 +20,12 @@ MISE_RUN = command -v $(MISE) >/dev/null || { echo "mise is missing; install it 
 	OUT_DIR=$(OUT_DIR) $(MISE) run
 
 .DELETE_ON_ERROR:
-.PHONY: all hyperkit vpnkit doctor
+.PHONY: all hyperkit vpnkit gvproxy doctor
 
-all: hyperkit vpnkit
+all: hyperkit vpnkit gvproxy
 hyperkit: $(OUT_DIR)/hyperkit
 vpnkit: $(OUT_DIR)/vpnkit
+gvproxy: $(OUT_DIR)/gvproxy
 
 # HyperKit's own build signs it with the hypervisor entitlement. -w because current clang
 # rejects the old code's warnings.
@@ -45,6 +47,10 @@ $(OUT_DIR)/vpnkit:
 	eval "$$(opam env --switch=./ --set-switch)" && \
 	dune build --profile release @install
 	cp $(VPNKIT_SRC)/_build/install/default/bin/vpnkit $@
+
+$(OUT_DIR)/gvproxy:
+	mkdir -p $(OUT_DIR)
+	@$(MISE_RUN) fetch:gvproxy
 
 doctor:
 	@OUT_DIR=$(OUT_DIR) ./doctor

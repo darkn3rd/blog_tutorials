@@ -35,9 +35,25 @@ test -d "$src" || git clone -q "$repo" "$src"
 git -C "$src" checkout -q "$ref"
 '''
 
+[tasks."fetch:gvproxy"]
+description = "Download gvproxy into OUT_DIR, checked against its release's sha256sums"
+run = '''
+set -eu
+version="${GVPROXY_VERSION:-v0.9.1}"
+url="https://github.com/containers/gvisor-tap-vsock/releases/download/$version"
+out="${OUT_DIR:-$PWD/build}"
+mkdir -p "$out"
+curl -fL --progress-bar -o "$out/gvproxy.part" "$url/gvproxy-darwin"
+sum="$(curl -fsSL "$url/sha256sums" | awk '$2 == "gvproxy-darwin" { print $1 }')"
+echo "$sum  $out/gvproxy.part" | shasum -a 256 -c - >/dev/null ||
+  { echo "checksum failed for $out/gvproxy.part" >&2; exit 1; }
+chmod +x "$out/gvproxy.part"
+mv "$out/gvproxy.part" "$out/gvproxy"
+'''
+
 [tasks.fetch]
-description = "Clone both sources"
-depends = ["fetch:hyperkit", "fetch:vpnkit"]
+description = "Clone both sources and download gvproxy"
+depends = ["fetch:hyperkit", "fetch:vpnkit", "fetch:gvproxy"]
 
 [tasks."setup:vpnkit"]
 description = "Set up opam in OUT_DIR with an OCaml compiler and vpnkit's libraries"
@@ -65,7 +81,7 @@ opam install vpnkit --deps-only
 '''
 
 [tasks.compile]
-description = "Compile HyperKit and vpnkit"
+description = "Compile HyperKit and vpnkit, and download gvproxy"
 run = "make"
 
 [tasks.doctor]

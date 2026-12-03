@@ -18,4 +18,5 @@ OUT=${OUT_DIR:-$HERE/build}
 check_platform
 check_hyperkit_build "$OUT" "make -C $HERE hyperkit"
 check_vpnkit_build "$OUT" "make -C $HERE vpnkit"
+check_gvproxy "$OUT" "make -C $HERE gvproxy"
 summary

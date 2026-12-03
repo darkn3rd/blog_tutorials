@@ -8,6 +8,7 @@ how the VM gets its network.
 | --- | --- | --- | --- |
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
 | [`vpnkit/ansible`](vpnkit/ansible) | vpnkit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
+| [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
 
 Each folder has its own Makefile and README. Run `make` from inside it.
 
@@ -20,19 +21,21 @@ Each folder has its own Makefile and README. Run `make` from inside it.
 | `doctor` | Checks the setup and prints the commands that fix it; changes nothing |
 
 The Makefiles run the mise tasks themselves when something is missing, so mise is required.
-Each of `compile/`, `base/ansible` and `vpnkit/ansible` has all three.
+`compile/` and each tutorial have all three.
 
 ## Compiling
 
 HyperKit and vpnkit aren't in Homebrew, so [`compile/`](compile) builds them from a pinned
-commit. The tutorials run it for you, so keep `compile/` with them if you copy one elsewhere.
+commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
+you, so keep `compile/` with them if you copy one elsewhere.
 
 | Target | Compiles | Used by |
 | --- | --- | --- |
-| `hyperkit` | HyperKit | `base`, `vpnkit` |
+| `hyperkit` | HyperKit | `base`, `vpnkit`, `gvproxy` |
 | `vpnkit` | vpnkit, with `opam` | `vpnkit` |
+| `gvproxy` | Nothing: downloads the release and checks it | `gvproxy` |
 
-You can also run it on its own. `make` compiles both into `compile/build/`, and `OUT_DIR`
+You can also run it on its own. `make` puts all three in `compile/build/`, and `OUT_DIR`
 picks another folder:
 
 ```bash
@@ -40,7 +43,7 @@ make -C compile hyperkit OUT_DIR="$HOME/hyperkit-build"
 ```
 
 The tutorials compile into their own `build/` folder, so `make purge` in one doesn't affect
-the other. Shared doctor checks are in [`compile/lib/doctor.sh`](compile/lib/doctor.sh).
+the others. Shared doctor checks are in [`compile/lib/doctor.sh`](compile/lib/doctor.sh).
 
 In each tutorial, `make compile` builds the programs it needs, and `make image` downloads Ubuntu
 and prepares the VM's disk. Neither starts the VM, and `make up` does both for you.

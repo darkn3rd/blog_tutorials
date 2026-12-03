@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can run the xhyve tutorial
+#
+#   scripts/doctor    # or: make doctor, mise run doctor
+#
+# Changes nothing. Exits 1 if any check fails.
+
+set -u
+
+DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=../../../compile/lib/doctor.sh
+source "$DIR/../../compile/lib/doctor.sh"
+
+check_platform
+check_vm_tools
+if id -Gn | tr ' ' '\n' | grep -qx admin; then
+  ok "your account can use sudo, which starts xhyve"
+else
+  warn "your account isn't an administrator; starting the VM needs sudo"
+fi
+check_xhyve_build "$DIR/build/xhyve" "make -C $DIR compile"
+check_downloads "$DIR"
+
+section "VM"
+PID="$DIR/.vm/xhyve.pid"
+# xhyve runs as root, so ask ps: kill -0 would fail
+if [[ -s $PID ]] && ps -p "$(cat "$PID")" >/dev/null 2>&1; then
+  ok "running (pid $(cat "$PID"))"
+  if URL=$(make -s -C "$DIR" url 2>/dev/null) &&
+    curl -fsS --max-time 5 -o /dev/null "$URL" 2>/dev/null; then
+    ok "web page answers at $URL"
+  else
+    warn "no web page yet: run provisioning, or if the address says 'No route to host',"
+    warn "turn on Local Network for your terminal in Privacy & Security"
+    fix "make -C $DIR provision"
+  fi
+elif [[ -f $DIR/.vm/disk.raw ]]; then
+  ok "stopped"
+else
+  ok "not created yet: make up"
+fi
+
+summary
