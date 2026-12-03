@@ -5,10 +5,11 @@
 # works in bash and zsh)
 # No "set -e" here: it would apply to your interactive shell.
 
-# vfkit and gvproxy come with Podman (brew install podman)
+# vfkit and gvproxy come with Podman (brew install podman); to use
+# other copies, export VFKIT or GVPROXY before sourcing this file
 PODMAN_LIBEXEC="$(brew --prefix)/opt/podman/libexec/podman"
-export VFKIT="$PODMAN_LIBEXEC/vfkit"
-export GVPROXY="$PODMAN_LIBEXEC/gvproxy"
+export VFKIT="${VFKIT:-$PODMAN_LIBEXEC/vfkit}"
+export GVPROXY="${GVPROXY:-$PODMAN_LIBEXEC/gvproxy}"
 
 # The guest runs the Mac's architecture; Ubuntu calls it arm64/amd64
 if [ "$(uname -m)" = arm64 ]; then ARCH=arm64; else ARCH=amd64; fi
