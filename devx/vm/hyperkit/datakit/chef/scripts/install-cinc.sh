@@ -24,5 +24,6 @@ echo "Downloading Cinc Client $version..."
 curl -fsSL -o "$dir/cinc.deb" "$url"
 echo "$sha256  $dir/cinc.deb" | sha256sum --check --quiet -
 # this script arrives on stdin, so nothing here may read from it
-apt-get -o DPkg::Lock::Timeout=120 install -y -qq "$dir/cinc.deb" </dev/null >/dev/null
+DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 \
+  apt-get -o DPkg::Lock::Timeout=120 install -y -qq "$dir/cinc.deb" </dev/null >/dev/null
 echo "Installed $(cinc-client --version)."

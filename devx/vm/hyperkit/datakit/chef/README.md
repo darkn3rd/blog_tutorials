@@ -168,7 +168,7 @@ make provision
 ```
 
 It commits the cookbook, and Chef applies it. Run it again without changes and nothing is
-published, Chef reports zero resources updated, and nginx isn't reloaded.
+published, Chef reports `0/11 resources updated`, and nginx isn't reloaded.
 
 You can read the history of what was published:
 
@@ -195,8 +195,10 @@ Change all three together.
 - **DataKit's repository is the `.git` folder inside the path you give it.**
 - **DataKit has no file times.** Every file in the mount is dated 1970. The web server config
   turns off the headers nginx would otherwise derive from that.
-- **Cinc writes nothing to the mount.** `client.rb` sends its cache and node files to
-  `/var/cache/cinc` and `/var/lib/cinc` in the guest.
+- **Cinc can't write to the mount,** so `client.rb` sends its cache, ID file and node files to
+  `/var/cache/cinc` and `/var/lib/cinc` in the guest. Without `chef_guid_path`, Cinc tries to
+  create its ID file beside `client.rb` and fails with `Errno::E526`, which is how DataKit's
+  refusal looks to Linux. Another setting that writes beside `client.rb` would fail the same way.
 - **Cinc's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `CINC_URL`.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
@@ -263,3 +265,32 @@ lsof -nP -iTCP:8080 -sTCP:LISTEN
 ```
 
 Stop it, or use another port: `make up HTTP_PORT=8081`.
+
+## Tested
+
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
+pinned commits, Cinc Client 19.4.46, `qemu-img` 11.0.1, as a normal user:
+
+- Compiling all three from nothing with `make compile`, which took 27 minutes while another
+  OCaml build was running on the same Mac
+- `make bootstrap` on a new VM (25 seconds), and a second time, which found Cinc installed
+- `make provision` (33 seconds) with `client.rb` and the cookbook read from the DataKit mount,
+  `make verify` returning `200 OK`, and a second `make provision`, which published nothing and
+  reported `0/11 resources updated`
+- An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
+  it active
+- The web server answering `404` for `client.rb` and the recipe
+- `make publish` alone changing the page
+- Changing a cookbook file and adding one, which `make provision` applied despite DataKit's
+  1970 file dates, then undoing both, which also removed the added file from the mount
+- A broken recipe, which made `make provision` fail, then succeed once fixed
+- `make halt`, publishing a cookbook change while the VM was off, `make up`, with the guest
+  seeing the change, `make provision` and `make reload`
+- `make doctor` with the VM running, `mise run doctor`, `mise run provision`,
+  `mise run versions` and `make destroy`
+
+Not tested: `make purge`; `mise run deps` and `mise run setup`; the `halt` fallback that kills
+HyperKit; killing DataKit; pushing to the `chef` branch from a clone; large cookbooks, or ones
+with many files; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another
+`CINC_VERSION`; a run longer than a few minutes; any VPN software on the Mac; and any Mac other
+than the one above. The timings are from single runs.

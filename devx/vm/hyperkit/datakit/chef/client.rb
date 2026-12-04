@@ -6,3 +6,5 @@ node_path '/var/lib/cinc/nodes'
 cache_path '/var/cache/cinc'
 file_cache_path '/var/cache/cinc'
 file_backup_path '/var/cache/cinc/backup'
+# by default this goes beside this file, where Cinc can't create it on a read-only mount
+chef_guid_path '/var/cache/cinc/cinc_guid'

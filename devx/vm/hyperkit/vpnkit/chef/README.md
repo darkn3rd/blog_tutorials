@@ -149,8 +149,8 @@ make provision
 
 `rsync` copies the change into the guest, and Chef writes the new page. Because the file
 changed, the resource notifies `service[nginx]`, which reloads the web server. Run
-`make provision` again without changes and Chef reports `0/8 resources updated`, or a
-similar count of zero, and nginx isn't reloaded.
+`make provision` again without changes and Chef reports `0/9 resources updated`, and nginx
+isn't reloaded.
 
 The version of Cinc is set by `CINC_VERSION`, `CINC_URL` and `CINC_SHA256` in the Makefile.
 Change all three together.
@@ -234,3 +234,27 @@ lsof -nP -iTCP:8080 -sTCP:LISTEN
 ```
 
 Stop it, or use another port: `make up HTTP_PORT=8081`.
+
+## Tested
+
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and vpnkit at the pinned
+commits, Cinc Client 19.4.46, `qemu-img` 11.0.1, as a normal user:
+
+- `mise run doctor`, then `make up` with nothing built or downloaded, which took 16 minutes
+  while another OCaml build was running on the same Mac
+- `make bootstrap` on a new VM (23 seconds), and a second time, which found Cinc installed
+- `make provision` (33 seconds), `make verify` returning `200 OK`, and a second
+  `make provision`, which reported `0/9 resources updated`
+- An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
+  it active
+- Editing the page, which `make provision` applied and reloaded nginx for
+- Removing a file from the cookbook, which `make sync` also removed from the guest, with
+  macOS's own `rsync`; copying was also tested with Homebrew's
+- A broken recipe, which made `make provision` fail and left `cinc-stacktrace.out`
+- `make halt`, `make up` from a stopped VM, `make reload` and `make destroy`
+- `make doctor` with the VM running, and `mise run provision` and `mise run versions`
+
+Not tested: `make purge`; `mise run deps` and `mise run setup`; the `halt` fallback that kills
+HyperKit; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another `CINC_VERSION`; a run
+longer than a few minutes; any VPN software on the Mac; and any Mac other than the one above.
+The timings are from single runs.

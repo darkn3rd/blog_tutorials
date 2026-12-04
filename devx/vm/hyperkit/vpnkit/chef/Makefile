@@ -123,7 +123,7 @@ sync:
 
 provision: bootstrap sync
 	$(SSH) "sudo cinc-client --local-mode --config $(CHEF_DIR)/client.rb \
-		--override-runlist 'recipe[hello_web]' --force-formatter --no-color"
+		--runlist 'recipe[hello_web]' --force-formatter --no-color"
 
 verify:
 	curl --include --fail --max-time 10 http://localhost:$(HTTP_PORT)
