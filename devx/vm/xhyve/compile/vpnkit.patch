@@ -1,0 +1,61 @@
+Add HyperKit's vpnkit network card to xhyve.
+
+src/pci_virtio_net_vpnkit.c is HyperKit's file, fetched unchanged from a pinned commit, then
+patched here:
+
+- It includes two headers that xhyve lacks. Neither is used.
+- xhyve has no push_power_button(). Its ACPI power button is driven by SIGTERM, so send that.
+- xhyve doesn't ignore SIGPIPE, so losing the network socket killed it before the guest could
+  shut down.
+
+diff --git a/Makefile b/Makefile
+index 4185972..aab1be9 100644
+--- a/Makefile
++++ b/Makefile
+@@ -56,6 +56,7 @@ XHYVE_SRC := \
+ 	src/pci_virtio_block.c \
+ 	src/pci_virtio_net_tap.c \
+ 	src/pci_virtio_net_vmnet.c \
++	src/pci_virtio_net_vpnkit.c \
+ 	src/pci_virtio_rnd.c \
+ 	src/pm.c \
+ 	src/post.c \
+@@ -85,7 +86,7 @@ OBJ := $(SRC:src/%.c=build/%.o)
+ DEP := $(OBJ:%.o=%.d)
+ INC := -Iinclude
+ 
+-CFLAGS += -DVERSION=\"$(GIT_VERSION)\"
++CFLAGS += -DVERSION=\"$(GIT_VERSION)\" -DVERSION_SHA1=\"$(shell git rev-parse HEAD)\"
+ 
+ TARGET = build/xhyve
+ 
+--- a/src/pci_virtio_net_vpnkit.c
++++ b/src/pci_virtio_net_vpnkit.c
+@@ -71,8 +71,6 @@
+ #include <xhyve/support/misc.h>
+ #include <xhyve/support/atomic.h>
+ #include <xhyve/support/linker_set.h>
+-#include <xhyve/support/md5.h>
+-#include <xhyve/support/uuid.h>
+ #include <xhyve/xhyve.h>
+ #include <xhyve/pci_emul.h>
+ #include <xhyve/mevent.h>
+@@ -80,6 +78,8 @@
+ #include <arpa/inet.h>
+ #include <libkern/OSByteOrder.h>
+ 
++#include <signal.h>
++#define push_power_button() kill(getpid(), SIGTERM)
+ #define WPRINTF(format, ...) printf(format, __VA_ARGS__)
+ 
+ #define VTNET_RINGSZ 1024
+@@ -474,6 +474,9 @@
+ 		fprintf(stdout, "virtio-net-vpnkit: requesting ip %s\n", ipv4);
+ 	}
+ 
++	/* If gvproxy goes away, a write must fail rather than kill xhyve, so the guest can
++	 * be shut down. */
++	signal(SIGPIPE, SIG_IGN);
+ 	state->vif.max_packet_size = 1500;
+ 	sc->state = state;
+ 

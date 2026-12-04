@@ -201,12 +201,14 @@ make doctor
 
 `scripts/doctor` checks everything the tutorial needs and changes nothing. It prints ✓,
 ⚠ or ✗ for each item, then a **To fix** list with the commands to run. It exits 1 if
-anything failed; warnings don't fail it. `NO_COLOR=1` turns off colour.
+anything failed; warnings don't fail it. `NO_COLOR=1` turns off colour. To install a
+missing tool, it suggests Homebrew if you have it, else MacPorts, else the tool's install
+page. It offers `mise run deps` only with Homebrew, which that task uses.
 
 | Section | Checks |
 | --- | --- |
 | Platform | macOS 13 or later, hardware virtualization |
-| Tools | Homebrew, `vagrant`, `vfkit` and its virtualization entitlement, `qemu-img`, `ansible-playbook`, and the macOS copies of `nc`, `ssh` and `curl` |
+| Tools | `vagrant`, `vfkit` and its virtualization entitlement, `qemu-img`, `ansible-playbook`, and the macOS copies of `nc`, `ssh` and `curl` |
 | Vagrant plugin | `vagrant-vz` is installed |
 | Box | `hako/ubuntu-26.04` is downloaded; free disk space |
 | Project | `Vagrantfile`, playbook, inventory and `site/` |

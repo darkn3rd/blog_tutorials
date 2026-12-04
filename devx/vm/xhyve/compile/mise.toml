@@ -1,0 +1,67 @@
+# Dependencies and downloads for compiling xhyve. The Makefile only compiles, and runs these
+# tasks itself when it needs something.
+#
+# Each setting can be overridden from the environment or the make command line. Sources and
+# downloads go into OUT_DIR, which is build/ unless you set it.
+
+[tasks.deps]
+description = "Check for the Command Line Tools"
+run = "xcode-select -p >/dev/null 2>&1 || { echo 'Install the Command Line Tools first: xcode-select --install' >&2; exit 1; }"
+
+[tasks."fetch:xhyve"]
+description = "Clone xhyve into OUT_DIR and check out the pinned commit"
+run = '''
+set -eu
+repo="${XHYVE_REPO:-https://github.com/machyve/xhyve.git}"
+# xhyve's newest commit, which swaps its timers for libdispatch, froze the guest in testing.
+# This is the commit before it.
+ref="${XHYVE_REF:-0d6ab4201fa46cfc95c59d30f42b25fd7b26b38f}"
+src="${OUT_DIR:-$PWD/build}/xhyve-src"
+test -d "$src" || git clone -q "$repo" "$src"
+git -C "$src" checkout -q "$ref"
+'''
+
+[tasks."fetch:xhyve-vpnkit"]
+description = "Clone a second xhyve tree and add HyperKit's vpnkit network card to it"
+run = '''
+set -eu
+repo="${XHYVE_REPO:-https://github.com/machyve/xhyve.git}"
+ref="${XHYVE_REF:-0d6ab4201fa46cfc95c59d30f42b25fd7b26b38f}"
+# HyperKit's last commit, from February 2022
+hyperkit_ref=3cb0d5475244761c61e6fd4a562702c26b46f846
+hyperkit_sha256=6e3e635e807ec63c9380dc65723156e32606526d9afa9cb8420805bca29d8839
+file=src/pci_virtio_net_vpnkit.c
+src="${OUT_DIR:-$PWD/build}/xhyve-vpnkit-src"
+test -d "$src" || git clone -q "$repo" "$src"
+# -f drops an earlier run's changes, so the patch applies again
+git -C "$src" checkout -qf "$ref"
+curl -fsSL -o "$src/$file" \
+  "https://raw.githubusercontent.com/moby/hyperkit/$hyperkit_ref/src/lib/pci_virtio_net_vpnkit.c"
+echo "$hyperkit_sha256  $src/$file" | shasum -a 256 -c - >/dev/null ||
+  { echo "checksum failed for $src/$file" >&2; exit 1; }
+git -C "$src" apply "$PWD/vpnkit.patch"
+'''
+
+[tasks."fetch:gvproxy"]
+description = "Download gvproxy into OUT_DIR, checked against its release's sha256sums"
+run = '''
+set -eu
+version="${GVPROXY_VERSION:-v0.9.1}"
+url="https://github.com/containers/gvisor-tap-vsock/releases/download/$version"
+out="${OUT_DIR:-$PWD/build}"
+mkdir -p "$out"
+curl -fL --progress-bar -o "$out/gvproxy.part" "$url/gvproxy-darwin"
+sum="$(curl -fsSL "$url/sha256sums" | awk '$2 == "gvproxy-darwin" { print $1 }')"
+echo "$sum  $out/gvproxy.part" | shasum -a 256 -c - >/dev/null ||
+  { echo "checksum failed for $out/gvproxy.part" >&2; exit 1; }
+chmod +x "$out/gvproxy.part"
+mv "$out/gvproxy.part" "$out/gvproxy"
+'''
+
+[tasks.compile]
+description = "Compile both xhyve builds and fetch gvproxy"
+run = "make"
+
+[tasks.doctor]
+description = "Check that this Mac can compile xhyve, and print fixes"
+run = "make doctor"
