@@ -170,9 +170,10 @@ $(KERNEL) $(INITRD):
 
 # Ubuntu publishes qcow2, and HyperKit only reads raw disks. The guest grows its filesystem
 # into the extra space on first boot.
-$(DISK): $(IMAGE)
+# The | keeps a newer image, such as one downloaded again, from replacing the VM's disk.
+$(DISK): | $(IMAGE)
 	mkdir -p $(VM_DIR)
-	qemu-img convert -O raw $< $@
+	qemu-img convert -O raw $(IMAGE) $@
 	qemu-img resize -f raw -q $@ $(DISK_SIZE)
 
 $(KEY):
