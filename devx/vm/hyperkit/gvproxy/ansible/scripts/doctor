@@ -7,7 +7,7 @@
 # HTTP_PORT and SSH_PORT are read from the environment, as the Makefile reads them.
 # Changes nothing. Exits 1 if any check fails.
 
-set -u
+set -uo pipefail
 
 DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=../../../compile/lib/doctor.sh
@@ -15,50 +15,31 @@ source "$DIR/../../compile/lib/doctor.sh"
 
 HTTP_PORT=${HTTP_PORT:-8080}
 SSH_PORT=${SSH_PORT:-2222}
+# macOS refuses Unix socket paths of 104 bytes or more
+SOCKET_PATH_MAX=103
 
-# True if the PID file names a live process
-alive() { [[ -s $1 ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
+check_sockets() {
+  local -r SOCK=$DIR/.vm/net.sock
+  if ((${#SOCK} <= SOCKET_PATH_MAX)); then
+    ok "socket paths fit macOS's limit (${#SOCK} of $SOCKET_PATH_MAX characters)"
+  else
+    fail "$SOCK is ${#SOCK} characters; macOS allows $SOCKET_PATH_MAX for a Unix socket"
+    fix "move the project to a shorter path"
+  fi
+}
 
-check_platform
-check_vm_tools
-check_hyperkit_build "$DIR/build" "make -C $DIR compile"
-check_gvproxy "$DIR/build" "make -C $DIR compile"
-check_downloads "$DIR"
-
-section "VM"
-SOCK="$DIR/.vm/net.sock"
-if ((${#SOCK} > 103)); then
-  fail "socket path is ${#SOCK} characters, and macOS allows 103: $SOCK"
-  fix "move this folder somewhere with a shorter path"
+printf 'Checking this Mac for the HyperKit and gvproxy tutorial\n'
+if check_platform; then
+  check_vm_tools
+  section "Builds"
+  check_hyperkit_build "$DIR/build" "make -C $DIR compile"
+  check_gvproxy "$DIR/build" "make -C $DIR compile"
+  section "Disk and ports"
+  check_sockets
+  check_ports "$DIR" HTTP_PORT SSH_PORT
+  check_downloads "$DIR"
+  check_space "$DIR"
+  check_tutorial_project "$DIR"
+  check_helper_vm "$DIR" "$HTTP_PORT" gvproxy
 fi
-if alive "$DIR/.vm/hyperkit.pid"; then
-  ok "running (pid $(cat "$DIR/.vm/hyperkit.pid"))"
-  if alive "$DIR/.vm/gvproxy.pid"; then
-    ok "gvproxy is running"
-  else
-    fail "gvproxy is not running"
-    fix "make -C $DIR reload"
-  fi
-  if curl -fsS --max-time 5 -o /dev/null "http://localhost:$HTTP_PORT" 2>/dev/null; then
-    ok "web page answers on port $HTTP_PORT"
-  else
-    warn "no web page on port $HTTP_PORT yet"
-    fix "make -C $DIR provision"
-  fi
-else
-  if [[ -f $DIR/.vm/disk.raw ]]; then
-    ok "stopped"
-  else
-    ok "not created yet: make up"
-  fi
-  for PORT in "$HTTP_PORT" "$SSH_PORT"; do
-    if /usr/bin/nc -z -G 1 127.0.0.1 "$PORT" >/dev/null 2>&1; then
-      fail "port $PORT is in use"
-      fix "lsof -nP -iTCP:$PORT -sTCP:LISTEN    # or choose another: HTTP_PORT=, SSH_PORT="
-    else
-      ok "port $PORT is free"
-    fi
-  done
-fi
-
-summary
+summary "$DIR"

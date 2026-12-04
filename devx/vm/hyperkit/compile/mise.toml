@@ -1,4 +1,4 @@
-# Dependencies, downloads and setup for compiling HyperKit and vpnkit. The Makefile only
+# Dependencies, downloads and setup for compiling HyperKit, vpnkit and DataKit. The Makefile only
 # compiles, and runs these tasks itself when it needs something.
 #
 # Each setting can be overridden from the environment or the make command line. Sources and
@@ -35,6 +35,18 @@ test -d "$src" || git clone -q "$repo" "$src"
 git -C "$src" checkout -q "$ref"
 '''
 
+[tasks."fetch:datakit"]
+description = "Clone DataKit into OUT_DIR and check out the pinned commit"
+run = '''
+set -eu
+repo="${DATAKIT_REPO:-https://github.com/moby/datakit.git}"
+# DataKit's last commit, from July 2019: the v1.0.0 release
+ref="${DATAKIT_REF:-e047e55a2dfa3aaec02398d7d7699f4f7afd2b47}"
+src="${OUT_DIR:-$PWD/build}/datakit-src"
+test -d "$src" || git clone -q "$repo" "$src"
+git -C "$src" checkout -q "$ref"
+'''
+
 [tasks."fetch:gvproxy"]
 description = "Download gvproxy into OUT_DIR, checked against its release's sha256sums"
 run = '''
@@ -52,8 +64,8 @@ mv "$out/gvproxy.part" "$out/gvproxy"
 '''
 
 [tasks.fetch]
-description = "Clone both sources and download gvproxy"
-depends = ["fetch:hyperkit", "fetch:vpnkit", "fetch:gvproxy"]
+description = "Clone the three sources and download gvproxy"
+depends = ["fetch:hyperkit", "fetch:vpnkit", "fetch:datakit", "fetch:gvproxy"]
 
 [tasks."setup:vpnkit"]
 description = "Set up opam in OUT_DIR with an OCaml compiler and vpnkit's libraries"
@@ -80,10 +92,35 @@ opam pin add vpnkit . --kind=path --no-action
 opam install vpnkit --deps-only
 '''
 
+[tasks."setup:datakit"]
+description = "Set up opam in OUT_DIR with OCaml 4.07 and DataKit's libraries"
+depends = ["fetch:datakit"]
+run = '''
+set -eu
+command -v opam >/dev/null || { echo "opam is missing; run: mise run deps" >&2; exit 1; }
+out="${OUT_DIR:-$PWD/build}"
+# the same opam folder as vpnkit's, with a separate compiler for each.
+# OPAMNODEPEXTS stops opam from installing system packages itself.
+export OPAMROOT="$(cd "$out" && pwd)/opam" OPAMYES=1 OPAMCOLOR=never OPAMNODEPEXTS=1
+# choosing versions this old can take opam's solver longer than its default limit
+export OPAMSOLVERTIMEOUT="${OPAMSOLVERTIMEOUT:-1200}"
+cd "$out/datakit-src"
+test -d "$OPAMROOT" || opam init --bare --no-setup ${OPAM_INIT_FLAGS---disable-sandboxing}
+# DataKit needs an OCaml older than 4.08, which opam now keeps in its archive repository
+test -d _opam || opam switch create ./ ocaml-base-compiler.4.07.1 --no-install \
+  --repos=default,opam-repository-archive=git+https://github.com/ocaml/opam-repository-archive
+env_settings="$(opam env --switch=./ --set-switch)"
+eval "$env_settings"
+# base 0.14 needs OCaml 4.08, but opam would still pick it
+opam pin add base v0.13.2 --no-action
+# the archive's package for this release has the version limits the source's own files lack
+opam install datakit.1.0.0 --deps-only
+'''
+
 [tasks.compile]
-description = "Compile HyperKit and vpnkit, and download gvproxy"
+description = "Compile HyperKit, vpnkit and DataKit, and download gvproxy"
 run = "make"
 
 [tasks.doctor]
-description = "Check that this Mac can compile HyperKit and vpnkit, and print fixes"
+description = "Check that this Mac can compile HyperKit, vpnkit and DataKit, and print fixes"
 run = "make doctor"

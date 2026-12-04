@@ -7,7 +7,7 @@
 # HTTP_PORT is read from the environment, as the Makefile reads it.
 # Changes nothing. Exits 1 if any check fails.
 
-set -u
+set -uo pipefail
 
 DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=../../../compile/lib/doctor.sh
@@ -15,45 +15,17 @@ source "$DIR/../../compile/lib/doctor.sh"
 
 HTTP_PORT=${HTTP_PORT:-8080}
 
-# True if the PID file names a live process
-alive() { [[ -s $1 ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
-
-check_platform
-check_vm_tools
-check_cmd nc "carries SSH over the VM's socket" "reinstall macOS command line utilities"
-check_hyperkit_build "$DIR/build" "make -C $DIR compile"
-check_vpnkit_build "$DIR/build" "make -C $DIR compile"
-check_downloads "$DIR"
-
-section "VM"
-if alive "$DIR/.vm/hyperkit.pid"; then
-  ok "running (pid $(cat "$DIR/.vm/hyperkit.pid"))"
-  for NAME in vpnkit tunnel; do
-    if alive "$DIR/.vm/$NAME.pid"; then
-      ok "$NAME is running"
-    else
-      fail "$NAME is not running"
-      fix "make -C $DIR reload"
-    fi
-  done
-  if curl -fsS --max-time 5 -o /dev/null "http://localhost:$HTTP_PORT" 2>/dev/null; then
-    ok "web page answers on port $HTTP_PORT"
-  else
-    warn "no web page on port $HTTP_PORT yet"
-    fix "make -C $DIR provision"
-  fi
-else
-  if [[ -f $DIR/.vm/disk.raw ]]; then
-    ok "stopped"
-  else
-    ok "not created yet: make up"
-  fi
-  if /usr/bin/nc -z -G 1 127.0.0.1 "$HTTP_PORT" >/dev/null 2>&1; then
-    fail "port $HTTP_PORT is in use"
-    fix "lsof -nP -iTCP:$HTTP_PORT -sTCP:LISTEN    # or: make up HTTP_PORT=8081"
-  else
-    ok "port $HTTP_PORT is free"
-  fi
+printf 'Checking this Mac for the HyperKit and vpnkit tutorial\n'
+if check_platform; then
+  check_vm_tools
+  section "Builds"
+  check_hyperkit_build "$DIR/build" "make -C $DIR compile"
+  check_vpnkit_build "$DIR/build" "make -C $DIR compile"
+  section "Disk and ports"
+  check_ports "$DIR" HTTP_PORT
+  check_downloads "$DIR"
+  check_space "$DIR"
+  check_tutorial_project "$DIR"
+  check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi
-
-summary
+summary "$DIR"

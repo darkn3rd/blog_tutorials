@@ -2,13 +2,15 @@
 
 These tutorials run an Ubuntu virtual machine with
 [HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible. They differ in
-how the VM gets its network.
+how the VM gets its network, and `datakit` also gives it a
+[DataKit](https://github.com/moby/datakit) database.
 
 | Folder | Network | Needs `sudo` | Web page |
 | --- | --- | --- | --- |
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
 | [`vpnkit/ansible`](vpnkit/ansible) | vpnkit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
+| [`datakit/ansible`](datakit/ansible) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
 
 Each folder has its own Makefile and README. Run `make` from inside it.
 
@@ -25,17 +27,18 @@ The Makefiles run the mise tasks themselves when something is missing, so mise i
 
 ## Compiling
 
-HyperKit and vpnkit aren't in Homebrew, so [`compile/`](compile) builds them from a pinned
-commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
+HyperKit, vpnkit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
+pinned commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
 you, so keep `compile/` with them if you copy one elsewhere.
 
 | Target | Compiles | Used by |
 | --- | --- | --- |
-| `hyperkit` | HyperKit | `base`, `vpnkit`, `gvproxy` |
-| `vpnkit` | vpnkit, with `opam` | `vpnkit` |
+| `hyperkit` | HyperKit | `base`, `vpnkit`, `gvproxy`, `datakit` |
+| `vpnkit` | vpnkit, with `opam` | `vpnkit`, `datakit` |
+| `datakit` | DataKit, with `opam` and an older OCaml compiler | `datakit` |
 | `gvproxy` | Nothing: downloads the release and checks it | `gvproxy` |
 
-You can also run it on its own. `make` puts all three in `compile/build/`, and `OUT_DIR`
+You can also run it on its own. `make` puts all four in `compile/build/`, and `OUT_DIR`
 picks another folder:
 
 ```bash

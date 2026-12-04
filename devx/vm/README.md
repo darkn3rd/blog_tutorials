@@ -24,6 +24,7 @@ tools, such as Puppet, Chef or Salt, go in folders next to `ansible`.
 | [`hyperkit/base/ansible`](hyperkit/base/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/gvproxy/ansible`](hyperkit/gvproxy/ansible) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
@@ -67,6 +68,7 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `hyperkit/base/ansible` | Intel only | No | No |
 | `hyperkit/vpnkit/ansible` | Intel only | No | No |
 | `hyperkit/gvproxy/ansible` | Intel only | No | No |
+| `hyperkit/datakit/ansible` | Intel only | No | No |
 | `libvirt/ansible` | No | Tested | No |
 | `vagrant/virtualbox/ansible` | Yes | Should work; not tested yet | Windows 11, tested |
 | `vagrant/qemu/ansible` | Yes | Not set up | No |
@@ -93,6 +95,7 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `hyperkit/base/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `hyperkit/vpnkit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/gvproxy/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
+| `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
 | `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
 | `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
@@ -107,8 +110,10 @@ instead of a `localhost` port. Its README has the details.
 vpnkit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
 cost is a build of vpnkit from source, which takes about 9 minutes. Its README has the details.
 `hyperkit/gvproxy/ansible` also avoids `sudo`, with gvproxy, which is downloaded instead of built
-and forwards the `localhost` ports itself.
-[`hyperkit/README.md`](hyperkit/README.md) compares the three.
+and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
+[DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
+filesystem; its web page changes with a commit instead of a playbook run.
+[`hyperkit/README.md`](hyperkit/README.md) compares the four.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
 details.
