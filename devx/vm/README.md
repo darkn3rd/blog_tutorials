@@ -8,7 +8,9 @@ Folders are named by VM tool first, then by configuration tool, such as
 
 The configuration installs a small web server and copies in a page, so there is something
 to check once the VM is configured. Most tutorials use Ansible. Two also have a Chef version,
-with [Cinc](https://cinc.sh/); other configuration tools go in folders next to `ansible`.
+with [Cinc](https://cinc.sh/), and a Puppet version, with
+[OpenVox](https://voxpupuli.org/openvox/); other configuration tools go in folders next to
+`ansible`.
 
 ## Folders
 
@@ -24,9 +26,11 @@ with [Cinc](https://cinc.sh/); other configuration tools go in folders next to `
 | [`hyperkit/base/ansible`](hyperkit/base/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/vpnkit/chef`](hyperkit/vpnkit/chef) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`hyperkit/gvproxy/ansible`](hyperkit/gvproxy/ansible) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`hyperkit/datakit/chef`](hyperkit/datakit/chef) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
@@ -70,9 +74,11 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `hyperkit/base/ansible` | Intel only | No | No |
 | `hyperkit/vpnkit/ansible` | Intel only | No | No |
 | `hyperkit/vpnkit/chef` | Intel only | No | No |
+| `hyperkit/vpnkit/puppet` | Intel only | No | No |
 | `hyperkit/gvproxy/ansible` | Intel only | No | No |
 | `hyperkit/datakit/ansible` | Intel only | No | No |
 | `hyperkit/datakit/chef` | Intel only | No | No |
+| `hyperkit/datakit/puppet` | Intel only | No | No |
 | `libvirt/ansible` | No | Tested | No |
 | `vagrant/virtualbox/ansible` | Yes | Should work; not tested yet | Windows 11, tested |
 | `vagrant/qemu/ansible` | Yes | Not set up | No |
@@ -99,9 +105,11 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `hyperkit/base/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `hyperkit/vpnkit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/vpnkit/chef` | Chef zero in the guest, with the cookbooks copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/vpnkit/puppet` | `puppet apply` in the guest, with the manifests copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/gvproxy/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
 | `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
 | `hyperkit/datakit/chef` | Chef zero in the guest, with the cookbooks read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
+| `hyperkit/datakit/puppet` | `puppet apply` in the guest, with the manifests read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
 | `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
 | `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
@@ -119,8 +127,9 @@ cost is a build of vpnkit from source, which takes about 9 minutes. Its README h
 and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
 filesystem; its web page changes with a commit instead of a playbook run.
-`hyperkit/vpnkit/chef` and `hyperkit/datakit/chef` do the same with Chef, run inside the VM,
-so the Mac needs neither Chef nor Ansible. [`hyperkit/README.md`](hyperkit/README.md)
+`hyperkit/vpnkit/chef` and `hyperkit/datakit/chef` do the same with Chef, and
+`hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` with Puppet. Both run inside the VM, so
+the Mac needs neither them nor Ansible. [`hyperkit/README.md`](hyperkit/README.md)
 compares them all.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
@@ -134,7 +143,7 @@ HyperKit's socket network card to that commit, so it needs no `sudo` and serves 
 ## What every tutorial has
 
 - **A VM named `dev`.** The Ansible configuration targets the `web` host group. The Chef
-  tutorials run the `hello_web` cookbook.
+  tutorials run the `hello_web` cookbook, and the Puppet ones apply the `hello_web` class.
 - **The same make targets:**
 
   | Target | What it does |
@@ -150,7 +159,8 @@ HyperKit's socket network card to that commit, so it needs no `sudo` and serves 
   | `make destroy` | Delete the VM, keeping the downloaded image or box |
   | `make purge` | Delete the downloaded image or box |
 
-  The Chef tutorials also have `make bootstrap`, which installs Cinc in the VM.
+  The Chef and Puppet tutorials also have `make bootstrap`, which installs Cinc or OpenVox in
+  the VM.
 
   The Ansible tutorials for Vagrant that can provision through Vagrant also have
   `make playbook`, which runs `ansible-playbook` from the host instead.
@@ -217,5 +227,5 @@ The tutorials here are about creating and configuring a VM, so their VMs have no
 
 ## Planned
 
-- Other configuration tools, such as Puppet and Salt, and Chef for more VM tools
+- Other configuration tools, such as Salt, and Chef and Puppet for more VM tools
 - Windows, with WSL2
