@@ -194,8 +194,15 @@ gvproxy v0.9.1, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user:
   `make destroy` killed it
 - A reboot inside the guest, which stopped HyperKit, and `make up` afterwards
 - `make doctor` and `mise run versions`
+- Starting with no `images/` or `build/`, on Ubuntu 26.04.1: `mise run doctor`; `make up`,
+  which downloaded everything and compiled HyperKit in 2 and a half minutes; `make status`,
+  `make provision` and `make verify`, which returned `200 OK`; an interactive `make ssh`, typed
+  by a script, where `systemctl status nginx.service` showed it active; `make halt` (3
+  seconds), which left no process and freed port 8080; `make destroy`; and `make purge`, which
+  removed `images/` and `build/`
+- A file written in the guest surviving `make halt`, `make purge` and `make up`, which
+  downloaded the image again
 
-Not tested: the Ubuntu downloads, because the image, kernel and initrd were copied into
-`images/`; `make ssh`; `make purge`; `mise run deps`; changing `HTTP_PORT`, `SSH_PORT`, `CPUS`,
-`MEMORY` or `DISK_SIZE`; a run longer than a few minutes; any VPN
-software on the Mac; and any Mac other than the one above.
+Not tested: booting an existing disk with a newer kernel than it was made with;
+`mise run deps`; changing `HTTP_PORT`, `SSH_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE`; a run
+longer than a few minutes; any VPN software on the Mac; and any Mac other than the one above.

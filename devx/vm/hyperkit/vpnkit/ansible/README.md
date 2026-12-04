@@ -246,14 +246,21 @@ commits, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user:
 - `make halt` (4 seconds), `make up` from a stopped VM (18 seconds), `make reload`
   (22 seconds) and `make destroy`, which left no HyperKit, vpnkit or tunnel process
 - `make doctor` and `mise run versions`
+- Starting with no `images/` or `build/`: `mise run doctor`; `make up`, which downloaded the
+  Ubuntu files and compiled both programs in 10 and a half minutes; `make status`,
+  `make provision` and `make verify`, which returned `200 OK`; an interactive `make ssh`, typed
+  by a script, where `systemctl status nginx.service` showed it active; `make halt` (5
+  seconds), which left no process and freed port 8080; `make destroy`; and `make purge`, which
+  removed `images/` and `build/`
+- A newer image no longer overwriting an existing disk, with a small stand-in image only
 
 On macOS 26.6.2, before this project moved to this folder:
 
 - The guest staying up through 3 minutes idle, with the page still served
 - `mise run deps`
 
-Not tested: the downloads, because the image, kernel and initrd were copied into `images/`
-instead; `make ssh`; `make purge`; the `halt` fallback that kills HyperKit; opam with its build
-sandbox turned on; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; resuming a failed
-vpnkit build; a longer run than a few minutes; any VPN software on the Mac; and any Mac other
-than the one above. The timings are from single runs.
+Not tested: booting an existing disk with a newer kernel than it was made with; the `halt`
+fallback that kills HyperKit; opam with its build sandbox turned on; `HTTP_PORT`, `CPUS`,
+`MEMORY` or `DISK_SIZE` overrides; resuming a failed vpnkit build; a longer run than a few
+minutes; any VPN software on the Mac; and any Mac other than the one above. The timings are
+from single runs.

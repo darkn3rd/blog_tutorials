@@ -349,12 +349,17 @@ pinned commits, opam 2.6.1, Ansible core 2.21, `qemu-img` 11.0.1, as a normal us
 - DataKit holding no network socket
 - The VM staying up for 13 minutes, with the page still served, while the Mac was busy
   compiling
+- Starting with no `images/` or `build/`: `mise run doctor`; `make up`, which downloaded the
+  Ubuntu files and compiled all three programs in 23 minutes; `make status`, `make provision`
+  and `make verify`, which returned `200 OK`; an interactive `make ssh`, typed by a script,
+  where `systemctl status nginx.service` showed it active; `make halt` (4 seconds), which left
+  no process and freed port 8080; `make destroy`; and `make purge`, which removed `images/` and
+  `build/`
+- A newer image no longer overwriting an existing disk, with a small stand-in image only
 
-Not tested: the downloads, because the image, kernel and initrd were copied into `images/`
-instead; `mise run deps` installing anything; `mise run setup`; an interactive `make ssh`;
-`make purge`; the
-`halt` fallback that kills HyperKit; resuming a failed build; opam with its build sandbox on;
-`HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; two writers committing at the same
-moment, or merges; large files or many files through the mount; a run longer than about a
-quarter of an hour; any VPN software on the Mac; and any Mac other than the one above. The
-timings are from single runs.
+Not tested: booting an existing disk with a newer kernel than it was made with; `mise run deps`
+installing anything; `mise run setup`; the `halt` fallback that kills HyperKit; resuming a
+failed build; opam with its build sandbox on; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE`
+overrides; two writers committing at the same moment, or merges; large files or many files
+through the mount; a run longer than about a quarter of an hour; any VPN software on the Mac;
+and any Mac other than the one above. The timings are from single runs.
