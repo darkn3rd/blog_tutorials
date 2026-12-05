@@ -4,8 +4,8 @@ This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
 configures it with Ansible. A Makefile drives every step: building HyperKit, downloading the
 image, creating the disk, building the cloud-init seed, booting the VM and shutting it down.
-The playbook sets up a small web server so there is something to see once the VM is
-configured.
+The playbook applies two roles, which set up a small web server so there is something to see
+once the VM is configured.
 
 HyperKit is built on Apple's Hypervisor framework and is based on xhyve and bhyve. Its last
 commit was in February 2022. Read [Things to know](#things-to-know) before you rely on it.
@@ -46,10 +46,11 @@ OCaml to read qcow2 disks, but the plain build used here doesn't need it.
 | --- | --- |
 | `Makefile` | Builds HyperKit, creates the disk and seed, starts and stops the VM |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook that configures the VM |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common` then `hello_web` |
+| `roles/common/` | What every host gets first: apt's package lists, refreshed before any package is installed |
+| `roles/hello_web/` | nginx: its tasks, handler, default `docroot`, the web page and a template for the web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, in the `web` group |
 | `ansible.cfg` | Ansible settings |
-| `site/` | The web page and web server config that the playbook copies into the VM |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds HyperKit and its `mise.toml` fetches the source; shared with the vpnkit tutorial |
@@ -119,7 +120,14 @@ defaults were tested.
 
 ## Changing the configuration
 
-Edit `site/index.html`, then run:
+Edit the web page, in `roles/hello_web/files/index.html`, or anything else in `roles/`. On a VM
+that has been provisioned, you can first see what would change, without changing it:
+
+```bash
+ansible-playbook playbook.yaml -e ansible_host="$(make -s url | sed 's|http://||')" --check --diff
+```
+
+Then apply it:
 
 ```bash
 make provision
@@ -127,7 +135,22 @@ make provision
 
 Ansible copies the new page into the VM. Because the file changed, the task notifies the
 `Reload nginx` handler, which reloads the web server. Run `make provision` again without
-changes and Ansible reports `changed=0`, and the handler doesn't run.
+changes and Ansible reports `changed=0`, and the handler doesn't run. When apt's package lists
+are over a day old, refreshing them counts as one change.
+
+Ansible also corrects drift: if a file it manages is edited in the guest, the next
+`make provision` puts it back. To roll back, restore the old version of the file and run
+`make provision` again.
+
+The page is served from `hello_web_docroot`, `/var/www/example` by default, which also sets
+nginx's `root`. Override it in the playbook, the inventory or on the command line:
+
+```bash
+ansible-playbook playbook.yaml -e ansible_host="$(make -s url | sed 's|http://||')" -e hello_web_docroot=/var/www/other
+```
+
+The VM's address changes, so a command run without `make` has to pass it, as above. The old
+folder stays in place.
 
 ## Things to know
 

@@ -25,12 +25,7 @@ if check_platform; then
   check_ports "$DIR" HTTP_PORT
   check_downloads "$DIR"
   check_space "$DIR"
-  check_project "$DIR" "Makefile, cloud-init/, playbook, inventory, roles/ and compile/" \
-    Makefile mise.toml cloud-init/user-data cloud-init/meta-data playbook.yaml \
-    inventory.yaml ansible.cfg roles/apt_update/tasks/main.yaml roles/hello_web/tasks/main.yaml \
-    roles/hello_web/handlers/main.yaml roles/hello_web/defaults/main.yaml \
-    roles/hello_web/templates/nginx.conf.j2 roles/hello_web/files/index.html \
-    ../../compile/Makefile
+  check_tutorial_project "$DIR"
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi
 summary "$DIR"

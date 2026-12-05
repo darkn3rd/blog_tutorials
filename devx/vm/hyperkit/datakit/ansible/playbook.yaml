@@ -1,10 +1,13 @@
 ---
-# Which roles the VM gets. What each one does is in roles/.
+# Which roles the VM gets. What each one does is in ../../provision/ansible/roles/.
 - name: Configure the development web server
   hosts: web
   become: true
 
+  vars:
+    hello_web_title: HyperKit, vpnkit and DataKit
+
   roles:
-    - apt_update
+    - common_base
     - datakit_mount
     - hello_web

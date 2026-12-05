@@ -62,8 +62,8 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, starts and stops everything, runs the playbook |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `apt_update`, `datakit_mount`, then `hello_web` |
-| `roles/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common`, `datakit_mount`, then `hello_web` |
+| `roles/common/` | What every host gets first: apt's package lists, refreshed before any package is installed |
 | `roles/datakit_mount/` | The systemd unit that mounts DataKit at `/mnt/db`, and the tasks that manage it |
 | `roles/hello_web/` | nginx: its tasks, handler, default `docroot`, the web page and a template for the web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
@@ -250,7 +250,7 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 - **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
   DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
   then. This is why nothing in `datakit_mount` restarts it.
-- **apt's package lists are refreshed at most once a day,** by the `apt_update` role, when
+- **apt's package lists are refreshed at most once a day,** by the `common` role, when
   apt's last successful update is over a day old. A package source you add yourself isn't
   fetched until then.
 - **Anything in the guest can read the database, and root in the guest can rewrite it.**

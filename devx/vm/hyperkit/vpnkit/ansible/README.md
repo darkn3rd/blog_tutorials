@@ -58,8 +58,8 @@ your home folder.
 | --- | --- |
 | `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `apt_update` then `hello_web` |
-| `roles/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common` then `hello_web` |
+| `roles/common/` | What every host gets first: apt's package lists, refreshed before any package is installed |
 | `roles/hello_web/` | nginx: its tasks, handler, default `docroot`, the web page and a template for the web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
 | `ansible.cfg` | Ansible settings |

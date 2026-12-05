@@ -1,7 +1,0 @@
----
-# This role comes first in the playbook, so that every package is installed from fresh lists.
-- name: Refresh apt's package lists when they're over a day old
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 86400
-    lock_timeout: 120

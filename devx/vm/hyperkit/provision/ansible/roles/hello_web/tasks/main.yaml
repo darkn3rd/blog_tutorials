@@ -11,9 +11,9 @@
     state: directory
     mode: "0755"
 
-- name: Copy the web page
-  ansible.builtin.copy:
-    src: index.html
+- name: Write the web page
+  ansible.builtin.template:
+    src: index.html.j2
     dest: "{{ hello_web_docroot }}/index.html"
     mode: "0644"
   notify: Reload nginx
