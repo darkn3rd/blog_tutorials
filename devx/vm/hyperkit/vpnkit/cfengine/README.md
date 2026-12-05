@@ -225,6 +225,12 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
 - **SSH over vsock relies on Ubuntu's systemd,** which listens on a vsock port on its own.
   Another distribution may not.
 - **`CFENGINE_URL` is a package for Ubuntu 26.04 on x86-64.**
+- **`hello_web` keeps what differs between Linux distributions in its `vars`.** The defaults
+  come first, and a `debian` block, which CFEngine defines on Ubuntu too, changes them:
+  where the nginx config goes, its link in `sites-enabled`, and the stock site to remove.
+  `promises.cf` makes the standard library's package module for the platform the default, so
+  `hello_web` names none. Only Ubuntu has been run: `common_base` uses `apt-get`, and
+  `scripts/install-cfengine.sh` sets up only the `apt_get` package module.
 - **The build turns off opam's sandbox** with `--disable-sandboxing`, and HyperKit's warnings
   with `CFLAGS_WARN=-w`.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than

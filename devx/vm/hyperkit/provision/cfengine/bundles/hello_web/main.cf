@@ -1,10 +1,29 @@
 # nginx, serving one web page from docroot.
 bundle agent hello_web(docroot, title, note)
 {
+  vars:
+      # What differs between Linux distributions. A later vars promise with the same name
+      # replaces an earlier one, so these are the defaults, and the blocks below change some of
+      # them for a family of distributions.
+      "package" string => "nginx";
+      "service" string => "nginx";
+      # the server block, in a folder that nginx's main config includes
+      "config" string => "/etc/nginx/conf.d/hello_web.conf";
+      # a link that turns the config on, where the layout has one
+      "config_link" string => "";
+      # stock configs whose server would answer instead of this one
+      "remove" slist => { };
+
+    # Debian and Ubuntu, the only ones the tutorials run: CFEngine defines debian on both
+    debian::
+      "config" string => "/etc/nginx/sites-available/example";
+      "config_link" string => "/etc/nginx/sites-enabled/example";
+      "remove" slist => { "/etc/nginx/sites-enabled/default" };
+
   packages:
-      "nginx"
-        policy => "present",
-        package_module => apt_get;
+      # with the package module that promises.cf makes the default for this platform
+      "$(package)"
+        policy => "present";
 
   files:
       "$(docroot)/."
@@ -18,7 +37,7 @@ bundle agent hello_web(docroot, title, note)
         template_data => parsejson('{ "title": "$(title)", "note": "$(note)" }'),
         perms => mog("644", "root", "root");
 
-      "/etc/nginx/sites-available/example"
+      "$(config)"
         create => "true",
         template_method => "mustache",
         edit_template => "$(this.promise_dirname)/templates/nginx.conf.mustache",
@@ -26,19 +45,21 @@ bundle agent hello_web(docroot, title, note)
         perms => mog("644", "root", "root"),
         classes => if_repaired("nginx_config_changed");
 
-      "/etc/nginx/sites-enabled/example"
-        link_from => ln_s("/etc/nginx/sites-available/example"),
+      "$(config_link)"
+        if => not(strcmp("$(config_link)", "")),
+        link_from => ln_s("$(config)"),
         classes => if_repaired("nginx_config_changed");
 
-      "/etc/nginx/sites-enabled/default"
+      # one promise per path; none when the list is empty
+      "$(remove)"
         delete => tidy,
         classes => if_repaired("nginx_config_changed");
 
   services:
       # running now, and started at boot
-      "nginx" service_policy => "start";
+      "$(service)" service_policy => "start";
 
     # a change to the config reloads nginx rather than restarting it
     nginx_config_changed::
-      "nginx" service_policy => "reload";
+      "$(service)" service_policy => "reload";
 }
