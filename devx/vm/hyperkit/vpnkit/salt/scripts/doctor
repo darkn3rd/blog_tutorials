@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# doctor - check that this Mac can run the HyperKit, vpnkit and Salt tutorial
+# doctor - check that this Mac can run the HyperKit, VPNKit and Salt tutorial
 #
 #   scripts/doctor    # or: make doctor, mise run doctor
 #
@@ -15,7 +15,7 @@ source "$DIR/../../compile/lib/doctor.sh"
 
 HTTP_PORT=${HTTP_PORT:-8080}
 
-printf 'Checking this Mac for the HyperKit, vpnkit and Salt tutorial\n'
+printf 'Checking this Mac for the HyperKit, VPNKit and Salt tutorial\n'
 if check_platform; then
   # Salt runs in the guest, so the Mac needs no provisioning tool
   check_base_tools
@@ -29,9 +29,12 @@ if check_platform; then
   check_space "$DIR"
   check_project "$DIR" "Makefile, cloud-init/, salt/, scripts/, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data salt/top.sls \
-    ../../provision/salt/common_base/init.sls ../../provision/salt/hello_web/init.sls \
-    ../../provision/salt/hello_web/templates/nginx.conf.jinja \
-    ../../provision/salt/hello_web/templates/index.html.jinja scripts/install-salt.sh \
+    ../../provision/salt/formulas/common_base/init.sls ../../provision/salt/formulas/hello_web/init.sls \
+    ../../provision/salt/formulas/hello_web/map.jinja \
+    ../../provision/salt/formulas/hello_web/defaults.yaml \
+    ../../provision/salt/formulas/hello_web/osfamilymap.yaml \
+    ../../provision/salt/formulas/hello_web/templates/nginx.conf.jinja \
+    ../../provision/salt/formulas/hello_web/templates/index.html.jinja scripts/install-salt.sh \
     ../../compile/Makefile salt/pillar/top.sls salt/pillar/hello_web.sls
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi

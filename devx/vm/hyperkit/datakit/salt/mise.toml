@@ -10,12 +10,12 @@ run = [
 ]
 
 [tasks.versions]
-description = "Print the macOS, HyperKit, vpnkit, DataKit, qemu-img and Salt versions"
+description = "Print the macOS, HyperKit, VPNKit, DataKit, qemu-img and Salt versions"
 run = '''
 printf "%-17s%s\n" \
   macOS: $(sw_vers --productVersion) \
   HyperKit: $(git -C build/hyperkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
-  vpnkit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  VPNKit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
   DataKit: $(git -C build/datakit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
   qemu-img: $(qemu-img --version | sed -n '1s/.*version \([^ ]*\).*/\1/p') \
   "Salt (guest):" $(sed -n 's/^SALT_VERSION ?= //p' Makefile)
@@ -51,7 +51,7 @@ description = "Check that this Mac can run the tutorial, and print fixes"
 run = "make doctor"
 
 [tasks.compile]
-description = "Compile HyperKit, vpnkit and DataKit from source"
+description = "Compile HyperKit, VPNKit and DataKit from source"
 run = "make compile"
 
 [tasks.image]

@@ -37,7 +37,7 @@ DATAKIT_LOG := $(VM_DIR)/datakit.log
 # DataKit serves the Git repository in this folder over 9P, on the socket below. It reads and
 # writes $(DB)/.git, even though it treats it as a bare repository.
 DB := $(VM_DIR)/db
-# vpnkit listens on this socket for the guest's network card. All the sockets are relative
+# VPNKit listens on this socket for the guest's network card. All the sockets are relative
 # paths because a Unix socket path can't be longer than about 100 characters.
 ETHERNET := $(VM_DIR)/ethernet.sock
 # HyperKit's virtio-9p device connects the guest to DataKit through this socket.
@@ -60,8 +60,8 @@ SSH := ssh $(SSH_OPTS) ubuntu@guest
 GIT_DB := git --git-dir=$(DB)/.git --work-tree=. -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 # where the guest sees the latest commit, through the DataKit mount
-SALT_DIR := /mnt/db/branch/master/ro/salt
-MOUNT_UNIT := ../../provision/salt/datakit_mount/files/mnt-db.mount
+SALT_DIR := /mnt/db/branch/master/ro
+MOUNT_UNIT := ../../provision/salt/formulas/datakit_mount/files/mnt-db.mount
 # salt-call --local applies the states without a Salt master: top.sls in SALT_DIR says which.
 # Clear Salt's cache first. Salt keeps a file's hash until its modification time changes, and
 # every file DataKit serves is dated 1970, so Salt would go on applying the old version.
@@ -102,7 +102,7 @@ start: compile image $(DB)
 	@if $(RUNNING); then \
 		echo "VM is already running."; \
 	else \
-		echo "Starting vpnkit, DataKit and HyperKit."; \
+		echo "Starting VPNKit, DataKit and HyperKit."; \
 		$(call stop,$(VPNKIT_PID)); \
 		$(call stop,$(DATAKIT_PID)); \
 		rm -rf $(PID) $(ETHERNET) $(DB_SOCK) $(VSOCK); \
@@ -111,7 +111,7 @@ start: compile image $(DB)
 		$(VPNKIT) --ethernet $(ETHERNET) >$(VPNKIT_LOG) 2>&1 </dev/null & echo $$! > $(VPNKIT_PID); \
 		$(DATAKIT) --listen-9p=file://$(DB_SOCK) --git=$(DB) -v >$(DATAKIT_LOG) 2>&1 </dev/null & echo $$! > $(DATAKIT_PID); \
 		for i in $$(seq 1 20); do [ -S $(ETHERNET) ] && [ -S $(DB_SOCK) ] && break; sleep 1; done; \
-		[ -S $(ETHERNET) ] || { echo "vpnkit did not start; see $(VPNKIT_LOG)" >&2; exit 1; }; \
+		[ -S $(ETHERNET) ] || { echo "VPNKit did not start; see $(VPNKIT_LOG)" >&2; exit 1; }; \
 		[ -S $(DB_SOCK) ] || { echo "DataKit did not start; see $(DATAKIT_LOG)" >&2; exit 1; }; \
 		script -q $(CONSOLE) $(HYPERKIT) -A -c $(CPUS) -m $(MEMORY) -U $(UUID) -F $(PID) \
 			-s 0:0,hostbridge -s 31,lpc -l com1,stdio \
@@ -138,13 +138,14 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit salt/ and the shared code in ../../provision/salt/ to DataKit's database, the share the guest reads them from.
+# Commit what's in salt/ and in ../../provision/salt/formulas/, side by side, to the root of DataKit's
+# database, the share the guest reads them from.
 # Nothing in the VM changes until Salt applies them, and the VM needn't be running.
 # Starting from an empty index makes the commit match your folders, removed files included.
 publish: $(DB)
 	@$(GIT_DB) read-tree --empty
-	@$(GIT_DB) add -f -- salt ':(exclude,glob)**/.DS_Store'
-	@$(GIT_DB) --work-tree=../../provision add -f --ignore-removal -- salt ':(exclude,glob)**/.DS_Store'
+	@$(GIT_DB) --work-tree=salt add -f -- . ':(exclude,glob)**/.DS_Store'
+	@$(GIT_DB) --work-tree=../../provision/salt/formulas add -f --ignore-removal -- . ':(exclude,glob)**/.DS_Store'
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \
@@ -173,7 +174,7 @@ ssh:
 status:
 	@if $(RUNNING); then \
 		echo "running (hyperkit pid $$(cat $(PID))), http://localhost:$(HTTP_PORT)"; \
-		$(call alive,$(VPNKIT_PID)) && echo "vpnkit running (pid $$(cat $(VPNKIT_PID)))" || echo "vpnkit NOT running"; \
+		$(call alive,$(VPNKIT_PID)) && echo "VPNKit running (pid $$(cat $(VPNKIT_PID)))" || echo "VPNKit NOT running"; \
 		$(call alive,$(DATAKIT_PID)) && echo "DataKit running (pid $$(cat $(DATAKIT_PID)))" || echo "DataKit NOT running"; \
 		$(call alive,$(TUNNEL_PID)) && echo "port forward running (pid $$(cat $(TUNNEL_PID)))" || echo "port forward NOT running"; \
 	elif [ -f $(DISK) ]; then \
@@ -209,7 +210,7 @@ destroy:
 $(HYPERKIT):
 	$(MAKE) --no-print-directory -C ../../compile hyperkit OUT_DIR=$(CURDIR)/build
 
-# vpnkit isn't in Homebrew and doesn't publish binaries, so build it. The first build installs
+# VPNKit isn't in Homebrew and doesn't publish binaries, so build it. The first build installs
 # an OCaml compiler and libraries into build/opam, which takes several minutes. Override the
 # pinned commit with VPNKIT_REF=...
 $(VPNKIT):
