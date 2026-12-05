@@ -47,6 +47,20 @@ roles its VM gets, and its `ansible.cfg` where to find them.
 | `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
 | `hello_web` | Installs nginx and the web page, and checks the nginx config on every run | All four |
 
+The Salt tutorials share three formulas, in
+[`provision/salt/formulas`](provision/salt/formulas), which follow Salt 3006's
+[conventions for formulas](https://docs.saltproject.io/en/3006/topics/development/conventions/formulas.html).
+Each tutorial's `salt/top.sls` says which formulas its VM gets, and its
+`salt/pillar/hello_web.sls` sets the web page's title and note under `hello_web:lookup`.
+`make sync`, or `make publish` in `datakit`, puts the tutorial's `salt/` and the formulas side
+by side for the guest.
+
+| Formula | Does | Used by |
+| --- | --- | --- |
+| `common_base` | Refreshes apt's package lists when they're over a day old | All four |
+| `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
+| `hello_web` | Installs nginx and the web page, and checks the nginx config on every run. Its defaults are in `defaults.yaml` and `osfamilymap.yaml`, which `map.jinja` merges with the pillar | All four |
+
 ## Compiling
 
 HyperKit, VPNKit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
