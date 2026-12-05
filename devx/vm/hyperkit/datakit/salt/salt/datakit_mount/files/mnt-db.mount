@@ -1,0 +1,13 @@
+[Unit]
+Description=DataKit database over 9P
+
+[Mount]
+# "db" is the tag of HyperKit's virtio-9p device. DataKit doesn't speak Linux's default
+# 9p2000.L, so the version has to be named.
+What=db
+Where=/mnt/db
+Type=9p
+Options=trans=virtio,version=9p2000.u
+
+[Install]
+WantedBy=multi-user.target

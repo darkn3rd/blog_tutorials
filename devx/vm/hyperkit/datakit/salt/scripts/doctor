@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can run the HyperKit, vpnkit, DataKit and Salt tutorial
+#
+#   scripts/doctor    # or: make doctor, mise run doctor
+#
+# HTTP_PORT is read from the environment, as the Makefile reads it.
+# Changes nothing. Exits 1 if any check fails.
+
+set -uo pipefail
+
+DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=../../../compile/lib/doctor.sh
+source "$DIR/../../compile/lib/doctor.sh"
+
+HTTP_PORT=${HTTP_PORT:-8080}
+
+printf 'Checking this Mac for the HyperKit, vpnkit, DataKit and Salt tutorial\n'
+if check_platform; then
+  # Salt runs in the guest, so the Mac needs no provisioning tool
+  check_base_tools
+  check_cmd qemu-img "converts Ubuntu's qcow2 image to a raw disk"
+  section "Builds"
+  check_hyperkit_build "$DIR/build" "make -C $DIR compile"
+  check_vpnkit_build "$DIR/build" "make -C $DIR compile"
+  check_datakit_build "$DIR/build" "make -C $DIR compile"
+  section "Disk and ports"
+  check_ports "$DIR" HTTP_PORT
+  check_downloads "$DIR"
+  check_space "$DIR"
+  check_project "$DIR" "Makefile, cloud-init/, salt/, scripts/ and compile/" \
+    Makefile mise.toml cloud-init/user-data \
+    cloud-init/meta-data salt/top.sls salt/apt_update/init.sls \
+    salt/hello_web/init.sls salt/hello_web/templates/nginx.conf.jinja salt/hello_web/files/index.html \
+    salt/datakit_mount/init.sls salt/datakit_mount/files/mnt-db.mount scripts/install-salt.sh \
+    ../../compile/Makefile
+  check_helper_vm "$DIR" "$HTTP_PORT" vpnkit datakit tunnel
+fi
+summary "$DIR"
