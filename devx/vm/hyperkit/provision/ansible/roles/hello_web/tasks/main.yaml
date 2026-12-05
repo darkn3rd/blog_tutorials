@@ -38,6 +38,12 @@
     state: absent
   notify: Reload nginx
 
+# A rejected config fails the reload only once: on the next run the file already matches, so
+# nothing notifies the handler. Check it on every run.
+- name: Check the nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
 - name: Start nginx on boot
   ansible.builtin.service:
     name: nginx
