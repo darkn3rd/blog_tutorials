@@ -1,9 +1,12 @@
 # nginx, serving one web page. The pillar value hello_web:docroot overrides where the page goes.
 {% set docroot = salt['pillar.get']('hello_web:docroot', '/var/www/example') %}
+# what the web page says it runs on; each tutorial sets it in its pillar/
+{% set title = salt['pillar.get']('hello_web:title', 'HyperKit') %}
+{% set note = salt['pillar.get']('hello_web:note', 'provisioned by Salt') %}
 
 nginx:
   pkg.installed:
-    # apt_update refreshes the package lists
+    # common_base refreshes the package lists
     - refresh: false
 
 {{ docroot }}:
@@ -14,7 +17,11 @@ nginx:
 
 {{ docroot }}/index.html:
   file.managed:
-    - source: salt://hello_web/files/index.html
+    - source: salt://hello_web/templates/index.html.jinja
+    - template: jinja
+    - context:
+        title: "{{ title }}"
+        note: "{{ note }}"
     - mode: "0644"
     - require:
       - file: {{ docroot }}

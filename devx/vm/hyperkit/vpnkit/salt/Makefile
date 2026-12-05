@@ -50,7 +50,8 @@ SSH := ssh $(SSH_OPTS) ubuntu@guest
 # where salt/ is copied to in the guest
 SALT_DIR := /home/ubuntu/salt
 # salt-call --local applies the states without a Salt master: top.sls in SALT_DIR says which.
-APPLY = sudo salt-call --local --file-root=$(SALT_DIR) state.apply
+APPLY = sudo salt-call --local --file-root=$(SALT_DIR) \
+	--pillar-root=$(SALT_DIR)/pillar state.apply
 
 # The braces matter: without them, `! $(call alive,...)` negates only the first test.
 alive = { test -s $(1) && kill -0 "$$(cat $(1))"; } 2>/dev/null
@@ -119,9 +120,9 @@ start: compile image
 bootstrap:
 	$(SSH) "sudo bash -s -- '$(SALT_VERSION)' '$(SALT_URL)' '$(SALT_SHA256)'" <scripts/install-salt.sh
 
-# Copy salt/ into the guest, removing files you've removed here
+# Copy salt/ and the shared code in ../../provision/salt/ into the guest, removing files you've removed here
 sync:
-	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" salt/ ubuntu@guest:$(SALT_DIR)/
+	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" salt/ ../../provision/salt/ ubuntu@guest:$(SALT_DIR)/
 
 provision: bootstrap sync
 	$(SSH) '$(APPLY)'

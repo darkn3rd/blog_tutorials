@@ -28,12 +28,14 @@ if check_platform; then
   check_ports "$DIR" HTTP_PORT
   check_downloads "$DIR"
   check_space "$DIR"
-  check_project "$DIR" "Makefile, cloud-init/, salt/, scripts/ and compile/" \
-    Makefile mise.toml cloud-init/user-data \
-    cloud-init/meta-data salt/top.sls salt/apt_update/init.sls \
-    salt/hello_web/init.sls salt/hello_web/templates/nginx.conf.jinja salt/hello_web/files/index.html \
-    salt/datakit_mount/init.sls salt/datakit_mount/files/mnt-db.mount scripts/install-salt.sh \
-    ../../compile/Makefile
+  check_project "$DIR" "Makefile, cloud-init/, salt/, scripts/, provision/ and compile/" \
+    Makefile mise.toml cloud-init/user-data cloud-init/meta-data salt/top.sls \
+    ../../provision/salt/common_base/init.sls ../../provision/salt/hello_web/init.sls \
+    ../../provision/salt/hello_web/templates/nginx.conf.jinja \
+    ../../provision/salt/hello_web/templates/index.html.jinja \
+    ../../provision/salt/datakit_mount/init.sls \
+    ../../provision/salt/datakit_mount/files/mnt-db.mount scripts/install-salt.sh \
+    ../../compile/Makefile salt/pillar/top.sls salt/pillar/hello_web.sls
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit datakit tunnel
 fi
 summary "$DIR"

@@ -61,12 +61,13 @@ GIT_DB := git --git-dir=$(DB)/.git --work-tree=. -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 # where the guest sees the latest commit, through the DataKit mount
 SALT_DIR := /mnt/db/branch/master/ro/salt
-MOUNT_UNIT := salt/datakit_mount/files/mnt-db.mount
+MOUNT_UNIT := ../../provision/salt/datakit_mount/files/mnt-db.mount
 # salt-call --local applies the states without a Salt master: top.sls in SALT_DIR says which.
 # Clear Salt's cache first. Salt keeps a file's hash until its modification time changes, and
 # every file DataKit serves is dated 1970, so Salt would go on applying the old version.
 APPLY = sudo salt-call --local saltutil.clear_cache >/dev/null && \
-	sudo salt-call --local --file-root=$(SALT_DIR) state.apply
+	sudo salt-call --local --file-root=$(SALT_DIR) \
+	--pillar-root=$(SALT_DIR)/pillar state.apply
 
 # The braces matter: without them, `! $(call alive,...)` negates only the first test.
 alive = { test -s $(1) && kill -0 "$$(cat $(1))"; } 2>/dev/null
@@ -137,12 +138,13 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit salt/ to DataKit's database, the share the guest reads them from.
+# Commit salt/ and the shared code in ../../provision/salt/ to DataKit's database, the share the guest reads them from.
 # Nothing in the VM changes until Salt applies them, and the VM needn't be running.
 # Starting from an empty index makes the commit match your folders, removed files included.
 publish: $(DB)
 	@$(GIT_DB) read-tree --empty
 	@$(GIT_DB) add -f -- salt ':(exclude,glob)**/.DS_Store'
+	@$(GIT_DB) --work-tree=../../provision add -f --ignore-removal -- salt ':(exclude,glob)**/.DS_Store'
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \
