@@ -30,6 +30,9 @@ if check_platform; then
   check_project "$DIR" "Makefile, cloud-init/, manifests/, scripts/, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data manifests/site.pp \
     ../../provision/puppet/modules/hello_web/manifests/init.pp \
+    ../../provision/puppet/modules/hello_web/hiera.yaml \
+    ../../provision/puppet/modules/hello_web/data/common.yaml \
+    ../../provision/puppet/modules/hello_web/data/os/Debian.yaml \
     ../../provision/puppet/modules/hello_web/templates/nginx.conf.epp \
     ../../provision/puppet/modules/common_base/manifests/init.pp \
     ../../provision/puppet/modules/hello_web/templates/index.html.epp scripts/install-openvox.sh \

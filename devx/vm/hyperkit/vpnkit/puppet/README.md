@@ -62,7 +62,7 @@ into your home folder.
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds HyperKit and VPNKit and its `mise.toml` fetches and sets up |
 | `../../provision/puppet/modules/common_base/` | Refreshes apt's package lists, before any package is installed |
-| `../../provision/puppet/modules/hello_web/` | nginx: its class, and templates for the web page and the web server config |
+| `../../provision/puppet/modules/hello_web/` | nginx: its class, its parameters' defaults in `data/`, and templates for the web page and the web server config |
 
 The last rows are outside this folder: `make sync` needs the modules, and the builds need
 `compile/`. If you copy this tutorial elsewhere, keep `compile/` and `provision/` with it, two
@@ -198,6 +198,12 @@ Makefile. Change all three together; the URL also names the major version, as `o
   Another distribution may not.
 - **OpenVox's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `OPENVOX_URL`.
+- **`hello_web` keeps what differs between Linux distributions in its module data.**
+  `data/common.yaml` holds its parameters' defaults: the package, the service, where the nginx
+  config goes, its link (`''` for none) and the stock sites to remove. `data/os/Debian.yaml`,
+  which Facter's `os.family` picks for Ubuntu, changes them, as the module's `hiera.yaml`
+  says. A parameter given in the `class { 'hello_web': ... }` block in `manifests/site.pp`
+  overrides both, a list included. Only Ubuntu has been run, and `common_base` uses apt.
 - **The build turns off opam's sandbox** with `--disable-sandboxing`, and HyperKit's warnings
   with `CFLAGS_WARN=-w`.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than

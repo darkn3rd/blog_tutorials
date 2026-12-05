@@ -79,7 +79,7 @@ home folder.
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
 | `../../provision/puppet/modules/common_base/` | Refreshes apt's package lists, before any package is installed |
 | `../../provision/puppet/modules/datakit_mount/` | The systemd unit that mounts DataKit, and the class that manages it |
-| `../../provision/puppet/modules/hello_web/` | nginx: its class, and templates for the web page and the web server config |
+| `../../provision/puppet/modules/hello_web/` | nginx: its class, its parameters' defaults in `data/`, and templates for the web page and the web server config |
 
 The last rows are outside this folder: `make publish` and `make bootstrap` need the modules,
 and the builds need `compile/`. If you copy this tutorial elsewhere, keep `compile/` and
@@ -242,6 +242,12 @@ Makefile. Change all three together; the URL also names the major version, as `o
   again.
 - **OpenVox's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `OPENVOX_URL`.
+- **`hello_web` keeps what differs between Linux distributions in its module data.**
+  `data/common.yaml` holds its parameters' defaults: the package, the service, where the nginx
+  config goes, its link (`''` for none) and the stock sites to remove. `data/os/Debian.yaml`,
+  which Facter's `os.family` picks for Ubuntu, changes them, as the module's `hiera.yaml`
+  says. A parameter given in the `class { 'hello_web': ... }` block in `manifests/site.pp`
+  overrides both, a list included. Only Ubuntu has been run, and `common_base` uses apt.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than
   100 characters. Run `make` from this folder.
