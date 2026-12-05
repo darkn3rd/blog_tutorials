@@ -77,7 +77,7 @@ home folder.
 | `../../provision/cfengine/bundles/datakit_mount/` | The systemd unit that mounts DataKit, and the bundle that manages it |
 | `../../provision/cfengine/bundles/hello_web/` | nginx: its bundle, and templates for the web page and the web server config |
 | `scripts/install-cfengine.sh` | Installs CFEngine in the guest; `make bootstrap` runs it there |
-| `scripts/apply.sh` | Copies the policy into place and runs `cf-agent`; `make provision` runs it there |
+| `scripts/apply.sh` | Checks the policy, copies it into place and runs `cf-agent`; `make provision` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
@@ -162,7 +162,7 @@ same value to every later `make` command.
 | Publish | `git` commits `cfengine/` and `../../provision/cfengine/` to `master`, as one `cfengine/` folder |
 | Install CFEngine | In the guest: `curl` the pinned `cfengine-community` package, check its SHA-256, `apt-get install` it, set up the apt package module and disable the `cfengine3` service |
 | Mount the database | Over SSH: install the systemd mount unit from `../../provision/cfengine/bundles/datakit_mount/files/` and start it |
-| Configure | In the guest: `rsync` the policy from the mount to `/var/cfengine/inputs`, check it with `cf-promises`, then `cf-agent` |
+| Configure | In the guest: copy the policy from the mount, check it with `cf-promises`, `rsync` it to `/var/cfengine/inputs`, then `cf-agent` |
 | Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
@@ -232,14 +232,17 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
 
 - **`cf-agent` can't run the policy from the share.** DataKit shows every file as writable by its
   group, which `cf-agent` refuses. The guest copies the policy to its own disk first.
-- **Every file on the share is dated 1970,** so the copy compares contents
-  (`rsync --checksum`). By size and date alone it would miss a change that keeps a file's size.
+- **Every file on the share is dated 1970,** so dates can't show what changed.
+  `scripts/apply.sh` copies the whole policy off the share each run, and compares contents
+  (`rsync --checksum`) when it updates `/var/cfengine/inputs`.
 - **The policy runs from `/var/cfengine/inputs`,** CFEngine's usual place for it.
   `scripts/apply.sh` copies it there before each run. `cf-agent` refuses policy files that their
   group can write to.
 - **`cf-agent` exits 0 when a promise fails.** `scripts/apply.sh` fails `make provision` if the
   run prints an `error:` line. It also checks the policy with `cf-promises` first: given a
   broken policy, `cf-agent` runs its built-in failsafe policy, which looks for a policy server.
+  The check runs on a copy, so a broken policy never replaces the last good one in
+  `/var/cfengine/inputs`.
 - **A config that nginx rejects is only reported once.** `make provision` fails and nginx keeps
   serving with its old config, but the new file stays on disk. Running it again without a fix
   reports success, because nothing changed, so nginx isn't asked to reload. Fix the template and

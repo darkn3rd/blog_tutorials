@@ -60,7 +60,7 @@ into your home folder.
 | `../../provision/cfengine/bundles/common_base/` | Refreshes apt's package lists, before any package is installed |
 | `../../provision/cfengine/bundles/hello_web/` | nginx: its bundle, and templates for the web page and the web server config |
 | `scripts/install-cfengine.sh` | Installs CFEngine in the guest; `make bootstrap` runs it there |
-| `scripts/apply.sh` | Copies the policy into place and runs `cf-agent`; `make provision` runs it there |
+| `scripts/apply.sh` | Checks the policy, copies it into place and runs `cf-agent`; `make provision` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds HyperKit and vpnkit and its `mise.toml` fetches and sets up |
@@ -137,7 +137,7 @@ same value to every later `make` command.
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
 | Install CFEngine | In the guest: `curl` the pinned `cfengine-community` package, check its SHA-256, `apt-get install` it, set up the apt package module and disable the `cfengine3` service |
-| Configure | `rsync` to the guest; there, copy the policy to `/var/cfengine/inputs`, check it with `cf-promises`, then `cf-agent` |
+| Configure | `rsync` to the guest; there, check the policy with `cf-promises`, copy it to `/var/cfengine/inputs`, then `cf-agent` |
 | Track the VM state | PID files for HyperKit, vpnkit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running |
 
@@ -199,6 +199,8 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
 - **`cf-agent` exits 0 when a promise fails.** `scripts/apply.sh` fails `make provision` if the
   run prints an `error:` line. It also checks the policy with `cf-promises` first: given a
   broken policy, `cf-agent` runs its built-in failsafe policy, which looks for a policy server.
+  The check runs on a copy, so a broken policy never replaces the last good one in
+  `/var/cfengine/inputs`.
 - **A config that nginx rejects is only reported once.** `make provision` fails and nginx keeps
   serving with its old config, but the new file stays on disk. Running it again without a fix
   reports success, because nothing changed, so nginx isn't asked to reload. Fix the template and
