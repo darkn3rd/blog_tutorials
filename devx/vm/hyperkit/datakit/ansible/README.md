@@ -12,8 +12,10 @@ the same three that Docker for Mac started out with:
 - HyperKit's `virtio-sock` device gives your Mac a Unix socket that reaches the guest's SSH
   server, so Ansible and `ssh` can get in.
 
-The web server in the guest serves its page straight from DataKit. To change the page, you
-make a commit on your Mac: no Ansible run, and nothing copied into the VM.
+Ansible runs on your Mac and configures the VM over SSH, as usual. It doesn't depend on
+DataKit: the playbook applies three roles, one of which mounts the database in the guest, and
+another of which installs nginx and the web page into `/var/www/example`. DataKit is there to
+try out, with a file you commit from your Mac and read in the guest, or the other way round.
 
 **DataKit is not a shared folder.** The guest doesn't see a folder from your Mac. It sees the
 commits on a Git repository's branches, and writes to it by making commits.
@@ -58,14 +60,15 @@ home folder.
 
 | File | Purpose |
 | --- | --- |
-| `Makefile` | Builds the programs, creates the disk, seed and database, publishes the page, starts and stops everything |
+| `Makefile` | Builds the programs, creates the disk, seed and database, starts and stops everything, runs the playbook |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook that configures the VM |
-| `mnt-db.mount` | The systemd unit that mounts DataKit at `/mnt/db` in the guest |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `apt_update`, `datakit_mount`, then `hello_web` |
+| `roles/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `roles/datakit_mount/` | The systemd unit that mounts DataKit at `/mnt/db`, and the tasks that manage it |
+| `roles/hello_web/` | nginx: its tasks, handler, default `docroot`, the web page and a template for the web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
 | `ansible.cfg` | Ansible settings |
-| `site/index.html` | The web page, which `make publish` commits to DataKit |
-| `site/nginx.conf` | The web server config, which the playbook copies into the VM |
+| `share/hello.txt` | A sample file, which `make publish` commits to DataKit |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
@@ -96,8 +99,8 @@ address on your network.
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without the playbook |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
-| `make publish` | `mise run publish` | Commit `site/index.html` to DataKit's database |
-| `make provision` | `mise run provision` | `make publish`, then `ansible-playbook playbook.yaml` |
+| `make publish` | `mise run publish` | Commit `share/hello.txt` to DataKit's database |
+| `make provision` | `mise run provision` | `ansible-playbook playbook.yaml` |
 | `make verify` | `mise run verify` | `curl` the web page |
 | `make url` | `mise run url` | Print the web page's address |
 | `make ssh` | `mise run ssh` | SSH into the VM |
@@ -129,19 +132,44 @@ make verify
 first to change the CPUs, memory or disk of an existing VM. If you change the port, pass the
 same value to every later `make` command. Only the defaults were tested.
 
+## Changing the configuration
+
+Edit the web page, in `roles/hello_web/files/index.html`, or anything else in `roles/`. On a VM
+that has been provisioned, you can first see what would change, without changing it:
+
+```bash
+ansible-playbook playbook.yaml --check --diff
+```
+
+Then apply it:
+
+```bash
+make provision
+```
+
+Run it again without changes and Ansible reports `changed=0`. When apt's package lists are
+over a day old, refreshing them counts as one change.
+
+Ansible also corrects drift: if a file it manages is edited in the guest, the next
+`make provision` puts it back. To roll back, restore the old version of the file and run
+`make provision` again.
+
+The page is served from `hello_web_docroot`, `/var/www/example` by default, which also sets
+nginx's `root`.
+
 ## Using the database
+
+The web server doesn't use the database. These steps show what the mount does.
 
 ### Publish from the Mac
 
-Edit `site/index.html`, then run:
+Edit `share/hello.txt`, then run:
 
 ```bash
 make publish
 ```
 
-It commits the file to the `master` branch of `.vm/db`. The page changes in under a second,
-without Ansible, and it works while the VM is off too. `make provision` publishes first, so
-it also picks up the edit.
+It commits the file to the `master` branch of `.vm/db`, which works while the VM is off too.
 
 The database is an ordinary Git repository, so you can read its history:
 
@@ -150,16 +178,14 @@ git -C .vm/db log --oneline
 ```
 
 You can also clone it, commit and push to `master`, and the guest sees the result. A later
-`make publish` keeps the other files, but replaces `index.html` with the one in `site/`.
-
-Everything on `master` is on the web server, so don't push anything private to it.
+`make publish` keeps the other files, but replaces `hello.txt` with the one in `share/`.
 
 ### Look at it from the guest
 
 In `make ssh`:
 
 ```bash
-ls /mnt/db/branch/master/ro
+cat /mnt/db/branch/master/ro/hello.txt
 ```
 
 `ro` is a read-only view of the branch's latest commit. `/mnt/db` also has `snapshots/`, for
@@ -203,7 +229,8 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 | Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the network card, the vsock and 9P devices and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
-| Publish | `git` commits `site/index.html` directly into the database |
+| Publish | `git` commits `share/hello.txt` directly into the database |
+| Configure | `ansible-playbook` on your Mac, over SSH through the vsock socket |
 | Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
@@ -218,9 +245,14 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
   with `git init --bare` and it shows no branches, even though `git` shows the commits.
 - **The mount needs `version=9p2000.u`.** Linux's default is a different 9P dialect that
   DataKit doesn't speak.
-- **DataKit has no file times.** Every file in the mount is dated 1970. `site/nginx.conf`
-  turns off the headers nginx would otherwise derive from that, so browsers don't keep showing
-  an old page.
+- **DataKit has no file times.** Every file in the mount is dated 1970. A program that decides
+  by date whether a file changed, as nginx does for browser caching, can be fooled.
+- **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
+  DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
+  then. This is why nothing in `datakit_mount` restarts it.
+- **apt's package lists are refreshed at most once a day,** by the `apt_update` role, when
+  apt's last successful update is over a day old. A package source you add yourself isn't
+  fetched until then.
 - **Anything in the guest can read the database, and root in the guest can rewrite it.**
   DataKit asks for no password.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages,
@@ -265,10 +297,9 @@ grep -a 'virtio-9p' .vm/console.log
 `unexpected EOF reading -- did the 9P server crash?` means DataKit stopped first; its log is
 `.vm/datakit.log`. Run `make up`. The log is overwritten on each start, so copy it first.
 
-### The web page says `404 Not Found`
+### The database is empty or missing in the guest
 
-The database has nothing to serve yet, or the guest can't see the branch. Publish, then look
-from the guest:
+Nothing is in it until you publish. Publish, then look from the guest:
 
 ```bash
 make publish
@@ -285,7 +316,8 @@ ls /mnt/db/branch/master/ro
 ```
 
 If the folder is missing but `git -C .vm/db log` shows commits, see the `.git` note in
-[Things to know](#things-to-know).
+[Things to know](#things-to-know). If mounting fails with `Function not implemented`, the
+database was unmounted while the VM was running. Run `make reload`.
 
 ### SSH doesn't come up
 
@@ -325,41 +357,46 @@ wasn't tested. `make purge` starts over.
 ## Tested
 
 On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
-pinned commits, opam 2.6.1, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user:
+pinned commits, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user. The three programs and
+the Ubuntu files were copied from an earlier build on the same Mac:
+
+- `make doctor`, `mise run doctor` and `make up` on a new VM
+- `make provision` (35 seconds), which mounted the database and installed nginx and the page,
+  `make verify` returning `200 OK`, and a second `make provision`, which reported `changed=0`
+- `make provision` with apt's last update made to look two days old, which reported
+  `changed=1`, and once more, which reported `changed=0`
+- An edited page, which `ansible-playbook --check --diff` showed and didn't apply, then
+  `make provision`, which applied it; then restoring the file
+- A line added to the page by hand in the guest, which `make provision` removed
+- Changing the config template, which `make provision` applied and reloaded nginx for
+- A failing task, which made `make provision` fail, then succeed once fixed
+- The database walkthrough: `make publish`, reading the file in the guest, publishing an edit,
+  the commit-from-the-guest commands and a push from a clone; `make publish` kept the other
+  files, `git fsck` reported nothing, and the web server didn't serve the files
+- Adding `ro` to the mount unit's options: after `make provision` the database was still
+  mounted `rw`, and after `make reload` it was `ro`
+- An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
+  it active
+- `make halt`, publishing while the VM was off, `make up`, with the page served and the
+  database mounted before any `make provision`
+- `make doctor` with the VM running, and `make destroy`
+
+An earlier version of this project, without roles and serving its page from DataKit, was also
+tested:
 
 - Compiling all three from nothing into `build/`: HyperKit in 20 seconds, vpnkit in 8 minutes
-  and DataKit in 14 minutes
-- Compiling DataKit alone from nothing with `make -C ../../compile datakit`, into another
-  folder, in 13 minutes
-- A fresh `make up PROVISION=true`, which took 63 seconds with the builds and downloads done,
-  with `failed=0`
-- `make verify`, which returned `200 OK` through the `localhost:8080` tunnel
-- `make provision` again, which published nothing and reported `changed=0`
-- `make publish` after an edit, visible on the page in under a second, and publishing while the
-  VM was off
-- The commit-from-the-guest commands, and a push from a clone: both sides saw the other's
-  commits, `make publish` kept the other files, and `git fsck` reported nothing
-- `make halt` (3 seconds), `make up` from a stopped VM (16 seconds), with the page served
-  without running Ansible, `make reload` (21 seconds) and `make destroy` (3 seconds), which left
-  no process behind
+  and DataKit in 14 minutes; and DataKit alone with `make -C ../../compile datakit`
+- Starting with no `images/` or `build/`, through to `make purge`
 - Powering off from inside the guest, then `make up` and `make halt`
 - Killing DataKit, which stopped the VM, then `make up`
-- `make doctor`, `mise run deps` (nothing was missing), `mise run versions`, and a command piped
-  to `make ssh`
-- DataKit holding no network socket
-- The VM staying up for 13 minutes, with the page still served, while the Mac was busy
-  compiling
-- Starting with no `images/` or `build/`: `mise run doctor`; `make up`, which downloaded the
-  Ubuntu files and compiled all three programs in 23 minutes; `make status`, `make provision`
-  and `make verify`, which returned `200 OK`; an interactive `make ssh`, typed by a script,
-  where `systemctl status nginx.service` showed it active; `make halt` (4 seconds), which left
-  no process and freed port 8080; `make destroy`; and `make purge`, which removed `images/` and
-  `build/`
+- `mise run deps` (nothing was missing), `mise run versions`, and a command piped to `make ssh`
+- DataKit holding no network socket, and the VM staying up for 13 minutes while the Mac was
+  busy compiling
 - A newer image no longer overwriting an existing disk, with a small stand-in image only
 
 Not tested: booting an existing disk with a newer kernel than it was made with; `mise run deps`
 installing anything; `mise run setup`; the `halt` fallback that kills HyperKit; resuming a
 failed build; opam with its build sandbox on; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE`
-overrides; two writers committing at the same moment, or merges; large files or many files
-through the mount; a run longer than about a quarter of an hour; any VPN software on the Mac;
-and any Mac other than the one above. The timings are from single runs.
+overrides; another `docroot`; two writers committing at the same moment, or merges; large files
+or many files through the mount; a run longer than about a quarter of an hour; any VPN software
+on the Mac; and any Mac other than the one above. The timings are from single runs.

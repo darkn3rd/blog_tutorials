@@ -64,11 +64,11 @@ description = "Build the three programs, download the image, create or start the
 run = "make up"
 
 [tasks.publish]
-description = "Commit the web page to DataKit's database"
+description = "Commit share/hello.txt to DataKit's database"
 run = "make publish"
 
 [tasks.provision]
-description = "Publish the web page, then run the Ansible playbook on the guest"
+description = "Run the Ansible playbook on the guest"
 run = "make provision"
 
 [tasks.verify]

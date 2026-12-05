@@ -1,0 +1,3 @@
+---
+# the folder nginx serves the web page from
+hello_web_docroot: /var/www/example
