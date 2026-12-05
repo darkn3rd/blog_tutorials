@@ -23,13 +23,13 @@ configuration tools go in folders next to `ansible`.
 | [`xhyve/gvproxy/ansible`](xhyve/gvproxy/ansible) | A patched xhyve with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`virtualbox/ansible`](virtualbox/ansible) | VirtualBox, with `VBoxManage` from a Makefile | VirtualBox | Ansible |
 | [`hyperkit/base/ansible`](hyperkit/base/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/chef`](hyperkit/vpnkit/chef) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
-| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/vpnkit/chef`](hyperkit/vpnkit/chef) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`hyperkit/gvproxy/ansible`](hyperkit/gvproxy/ansible) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/chef`](hyperkit/datakit/chef) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
-| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/datakit/chef`](hyperkit/datakit/chef) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
@@ -120,8 +120,8 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 instead of a `localhost` port. Its README has the details.
 
 `hyperkit/vpnkit/ansible` is also for Intel Macs only, and runs everything as your own user.
-vpnkit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
-cost is a build of vpnkit from source, which takes about 9 minutes. Its README has the details.
+VPNKit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
+cost is a build of VPNKit from source, which takes about 9 minutes. Its README has the details.
 `hyperkit/gvproxy/ansible` also avoids `sudo`, with gvproxy, which is downloaded instead of built
 and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a

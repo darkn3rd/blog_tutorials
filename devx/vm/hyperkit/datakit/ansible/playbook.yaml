@@ -5,7 +5,7 @@
   become: true
 
   vars:
-    hello_web_title: HyperKit, vpnkit and DataKit
+    hello_web_title: HyperKit, VPNKit and DataKit
 
   roles:
     - common_base

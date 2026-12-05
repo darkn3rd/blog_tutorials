@@ -22,7 +22,7 @@ git -C "$src" checkout -q "$ref"
 '''
 
 [tasks."fetch:xhyve-vpnkit"]
-description = "Clone a second xhyve tree and add HyperKit's vpnkit network card to it"
+description = "Clone a second xhyve tree and add HyperKit's VPNKit network card to it"
 run = '''
 set -eu
 repo="${XHYVE_REPO:-https://github.com/machyve/xhyve.git}"

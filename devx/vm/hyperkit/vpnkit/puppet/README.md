@@ -56,13 +56,17 @@ into your home folder.
 | --- | --- |
 | `Makefile` | Builds HyperKit and VPNKit, creates the disk and seed, starts and stops everything, installs OpenVox and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `manifests/site.pp` | What the VM gets: the `apt_update` and `hello_web` classes |
-| `modules/apt_update/` | Refreshes apt's package lists, before any package is installed |
-| `modules/hello_web/` | nginx: its class, the web page and a template for the web server config |
+| `manifests/site.pp` | What the VM gets: the `common_base` and `hello_web` classes, and the web page's title and note |
 | `scripts/install-openvox.sh` | Installs the OpenVox agent in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds HyperKit and VPNKit and its `mise.toml` fetches and sets up |
+| `../../provision/puppet/modules/common_base/` | Refreshes apt's package lists, before any package is installed |
+| `../../provision/puppet/modules/hello_web/` | nginx: its class, and templates for the web page and the web server config |
+
+The last rows are outside this folder: `make sync` needs the modules, and the builds need
+`compile/`. If you copy this tutorial elsewhere, keep `compile/` and `provision/` with it, two
+folders up, as they are here.
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -142,7 +146,9 @@ same value to every later `make` command.
 
 ## Changing the configuration
 
-Edit `modules/hello_web/files/index.html`, then run:
+Edit the web page's template,
+`../../provision/puppet/modules/hello_web/templates/index.html.epp`, or its title and note in
+`manifests/site.pp`, then run:
 
 ```bash
 make provision
@@ -155,11 +161,11 @@ applied the catalog. When apt's package lists are over a day old, it also lists 
 them.
 
 The page is served from the class's `docroot` parameter, `/var/www/example` by default, which
-also sets nginx's `root`. To use another folder, replace `include hello_web` in
-`manifests/site.pp` with:
+also sets nginx's `root`. To use another folder, add this line inside the
+`class { 'hello_web': ... }` block that is already in `manifests/site.pp`:
 
 ```puppet
-class { 'hello_web': docroot => '/var/www/other' }
+docroot => '/var/www/other',
 ```
 
 Puppet doesn't create the parent folders, and leaves the old folder in place.
@@ -180,9 +186,9 @@ Makefile. Change all three together; the URL also names the major version, as `o
   entitlement to use the Hypervisor framework, and its own build signs it with that. Inside the
   guest, Puppet does run as root, with `sudo`.
 - **`make sync` removes files in the guest's `manifests/` and `modules/` that you've removed
-  here.** Don't keep your own files there.
+  from `manifests/` or `../../provision/puppet/modules/`.** Don't keep your own files there.
 - **apt's package lists are refreshed at most once a day.** No Forge modules are used:
-  `apt_update` runs `apt-get update` with an `exec` when apt's last successful update is over a
+  `common_base` runs `apt-get update` with an `exec` when apt's last successful update is over a
   day old, before any package. A package source you add yourself isn't fetched until then. If
   the repositories can't be reached, `apt-get update` still succeeds, and the next run tries
   again.
@@ -286,7 +292,8 @@ and download weren't run:
   disabled, and `make destroy`
 - `make doctor` with the VM running
 
-Not tested: compiling and downloading from this folder; `make purge`; `mise run deps` and
-`mise run setup`; the `halt` fallback that kills HyperKit; `HTTP_PORT`, `CPUS`, `MEMORY` or
-`DISK_SIZE` overrides; another `OPENVOX_VERSION`; a run longer than a few minutes; any VPN
-software on the Mac; and any Mac other than the one above. The timings are from single runs.
+Not tested: the `nginx -t` check in `hello_web`, added after these runs; compiling and
+downloading from this folder; `make purge`; `mise run deps` and `mise run setup`; the `halt`
+fallback that kills HyperKit; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another
+`OPENVOX_VERSION`; a run longer than a few minutes; any VPN software on the Mac; and any Mac
+other than the one above. The timings are from single runs.
