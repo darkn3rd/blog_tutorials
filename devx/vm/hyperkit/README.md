@@ -9,11 +9,11 @@ database.
 | Folder | Network | Needs `sudo` | Web page |
 | --- | --- | --- | --- |
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
-| [`vpnkit/ansible`](vpnkit/ansible) | vpnkit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
-| [`vpnkit/puppet`](vpnkit/puppet) | vpnkit, with SSH through a Unix socket; manifests copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
+| [`vpnkit/ansible`](vpnkit/ansible) | VPNKit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
+| [`vpnkit/puppet`](vpnkit/puppet) | VPNKit, with SSH through a Unix socket; manifests copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
-| [`datakit/ansible`](datakit/ansible) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
-| [`datakit/puppet`](datakit/puppet) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/ansible`](datakit/ansible) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/puppet`](datakit/puppet) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
 
 Each folder has its own Makefile and README. Run `make` from inside it. [`vpnkit/`](vpnkit) and
 [`datakit/`](datakit) have a short README of their own about those pieces.
@@ -43,14 +43,14 @@ roles its VM gets, and its `ansible.cfg` where to find them.
 
 ## Compiling
 
-HyperKit, vpnkit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
+HyperKit, VPNKit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
 pinned commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
 you, so keep `compile/` and `provision/` with them if you copy one elsewhere.
 
 | Target | Compiles | Used by |
 | --- | --- | --- |
 | `hyperkit` | HyperKit | `base`, `vpnkit`, `gvproxy`, `datakit` |
-| `vpnkit` | vpnkit, with `opam` | `vpnkit`, `datakit` |
+| `vpnkit` | VPNKit, with `opam` | `vpnkit`, `datakit` |
 | `datakit` | DataKit, with `opam` and an older OCaml compiler | `datakit` |
 | `gvproxy` | Nothing: downloads the release and checks it | `gvproxy` |
 

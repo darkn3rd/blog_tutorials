@@ -1,4 +1,4 @@
-Add HyperKit's vpnkit network card to xhyve.
+Add HyperKit's VPNKit network card to xhyve.
 
 src/pci_virtio_net_vpnkit.c is HyperKit's file, fetched unchanged from a pinned commit, then
 patched here:

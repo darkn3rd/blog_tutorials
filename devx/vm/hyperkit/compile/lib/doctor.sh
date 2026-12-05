@@ -159,7 +159,7 @@ check_hyperkit_build() {
 }
 
 # check_ocaml_build BUILD_DIR HOW_TO_COMPILE NAME SIZE
-# vpnkit and DataKit are both built with opam, from BUILD_DIR/NAME-src.
+# VPNKit and DataKit are both built with opam, from BUILD_DIR/NAME-src.
 check_ocaml_build() {
   local -r OUT=$1 HOW=$2 NAME=$3 SIZE=$4
   local FREE_GB DIR=$1
@@ -171,7 +171,7 @@ check_ocaml_build() {
   fix "$HOW"
   # both OCaml builds need these, so report them once
   if ((!OCAML_TOOLS_CHECKED)); then
-    check_cmd opam "vpnkit and DataKit are written in OCaml"
+    check_cmd opam "VPNKit and DataKit are written in OCaml"
     check_cmd pkg-config "some OCaml libraries need it"
     OCAML_TOOLS_CHECKED=1
   fi

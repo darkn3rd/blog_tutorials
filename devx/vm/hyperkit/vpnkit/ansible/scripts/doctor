@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# doctor - check that this Mac can run the HyperKit and vpnkit tutorial
+# doctor - check that this Mac can run the HyperKit and VPNKit tutorial
 #
 #   scripts/doctor    # or: make doctor, mise run doctor
 #
@@ -15,7 +15,7 @@ source "$DIR/../../compile/lib/doctor.sh"
 
 HTTP_PORT=${HTTP_PORT:-8080}
 
-printf 'Checking this Mac for the HyperKit and vpnkit tutorial\n'
+printf 'Checking this Mac for the HyperKit and VPNKit tutorial\n'
 if check_platform; then
   check_vm_tools
   section "Builds"

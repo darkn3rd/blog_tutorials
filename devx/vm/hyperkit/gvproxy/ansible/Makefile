@@ -50,7 +50,7 @@ STOP_VM := if $(RUNNING); then \
 		if $(RUNNING); then kill -9 "$$(cat $(PID))"; fi; \
 	fi
 # gvproxy keeps no state, and in testing it didn't exit on SIGTERM while listening for a
-# vpnkit network card, so stop it with SIGKILL.
+# VPNKit network card, so stop it with SIGKILL.
 STOP_NET := if $(call alive,$(NET_PID)); then kill -9 "$$(cat $(NET_PID))"; wait 2>/dev/null; fi; rm -f $(NET_PID)
 
 .DELETE_ON_ERROR:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# doctor - check that this Mac can compile HyperKit, vpnkit and DataKit
+# doctor - check that this Mac can compile HyperKit, VPNKit and DataKit
 #
 #   ./doctor          # or: make doctor, mise run doctor
 #   NO_COLOR=1 ./doctor
@@ -15,7 +15,7 @@ source "$HERE/lib/doctor.sh"
 
 OUT=${OUT_DIR:-$HERE/build}
 
-printf 'Checking this Mac for compiling HyperKit, vpnkit and DataKit\n'
+printf 'Checking this Mac for compiling HyperKit, VPNKit and DataKit\n'
 if check_platform; then
   check_base_tools
   section "Builds ($OUT)"
