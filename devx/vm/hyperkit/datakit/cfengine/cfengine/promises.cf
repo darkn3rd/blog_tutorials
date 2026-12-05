@@ -1,0 +1,20 @@
+# What this host, which is the VM, gets: the database mount and the web server.
+body common control
+{
+      # relative paths are from this file's folder
+      inputs => {
+        # the standard library, from the package
+        "$(sys.workdir)/masterfiles/lib/stdlib.cf",
+        "bundles/common_base/main.cf",
+        "bundles/datakit_mount/main.cf",
+        "bundles/hello_web/main.cf",
+      };
+      bundlesequence => {
+        "common_base",
+        "datakit_mount",
+        hello_web("/var/www/example", "HyperKit, vpnkit, DataKit and CFEngine",
+                  "installed by CFEngine from DataKit's code share"),
+      };
+      # promises run in the order they are written, not grouped by type
+      evaluation_order => "top_down";
+}

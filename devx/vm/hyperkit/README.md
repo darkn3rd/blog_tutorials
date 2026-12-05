@@ -1,9 +1,10 @@
 # HyperKit on Intel Macs
 
 These tutorials run an Ubuntu virtual machine with
-[HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible, with Chef using
-[Cinc](https://cinc.sh/), with Puppet using [OpenVox](https://voxpupuli.org/openvox/), or with
-[Salt](https://saltproject.io/). They differ in how the VM gets its network, and `datakit` also
+[HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible, with
+[CFEngine](https://cfengine.com/), with Chef using [Cinc](https://cinc.sh/), with Puppet using
+[OpenVox](https://voxpupuli.org/openvox/), or with [Salt](https://saltproject.io/). They differ
+in how the VM gets its network, and `datakit` also
 gives it a [DataKit](https://github.com/moby/datakit) database.
 
 | Folder | Network | Needs `sudo` | Web page |
@@ -11,12 +12,14 @@ gives it a [DataKit](https://github.com/moby/datakit) database.
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
 | [`base/salt`](base/salt) | macOS's vmnet framework; states copied by `rsync` | Yes | The VM's own address, from `make url` |
 | [`vpnkit/ansible`](vpnkit/ansible) | VPNKit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
+| [`vpnkit/cfengine`](vpnkit/cfengine) | VPNKit, with SSH through a Unix socket; policy copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/chef`](vpnkit/chef) | VPNKit, with SSH through a Unix socket; cookbooks copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/puppet`](vpnkit/puppet) | VPNKit, with SSH through a Unix socket; manifests copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/salt`](vpnkit/salt) | VPNKit, with SSH through a Unix socket; states copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
 | [`gvproxy/salt`](gvproxy/salt) | gvproxy, which forwards `localhost` ports for SSH and the web; states copied by `rsync` | No | <http://localhost:8080> |
 | [`datakit/ansible`](datakit/ansible) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/cfengine`](datakit/cfengine) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the policy | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/chef`](datakit/chef) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the cookbooks and roles | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/puppet`](datakit/puppet) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/salt`](datakit/salt) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the states | No | <http://localhost:8080>, through an SSH tunnel |

@@ -15,6 +15,7 @@ not a folder on your Mac, and writes by making commits.
 | Folder | Configured with |
 | --- | --- |
 | [`ansible`](ansible) | Ansible, run from your Mac over SSH. It doesn't depend on DataKit. |
+| [`cfengine`](cfengine) | CFEngine, run in the VM with `cf-agent`, with the policy read from the DataKit mount |
 | [`salt`](salt) | Salt, run in the VM with `salt-call --local`, with the states read from the DataKit mount |
 
 Before relying on it:
