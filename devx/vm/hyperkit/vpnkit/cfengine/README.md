@@ -151,7 +151,7 @@ make provision
 ```
 
 `rsync` copies the change into the guest, and CFEngine writes the new page. A change to the web
-server config also reloads nginx.
+server config also reloads nginx, once `nginx -t` accepts it.
 `cf-agent` lists only what it changes, as `info:` lines, and what went wrong, as `error:`
 lines. Run it again without changes and it lists nothing. When apt's package lists are over a day
 old, it lists refreshing them.
@@ -201,10 +201,10 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
   broken policy, `cf-agent` runs its built-in failsafe policy, which looks for a policy server.
   The check runs on a copy, so a broken policy never replaces the last good one in
   `/var/cfengine/inputs`.
-- **A config that nginx rejects is only reported once.** `make provision` fails and nginx keeps
-  serving with its old config, but the new file stays on disk. Running it again without a fix
-  reports success, because nothing changed, so nginx isn't asked to reload. Fix the template and
-  run `make provision`.
+- **nginx's config is checked on every run.** `hello_web` runs `nginx -t` after writing the
+  config, and reloads nginx only when it passes. When it doesn't, it runs it again as a command,
+  which fails the run with nginx's reason. nginx keeps serving with its old config, and a
+  broken config fails every `make provision` until it's fixed, not only the first one.
 - **Nothing runs on a schedule.** There's no policy server, and `make bootstrap` disables the
   `cfengine3` service, which the package enables. `cf-agent` runs when `make provision` does.
 - **`make bootstrap` also sets up what `packages:` promises need,** the apt package module and

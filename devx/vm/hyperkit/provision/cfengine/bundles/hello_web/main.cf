@@ -1,4 +1,12 @@
 # nginx, serving one web page from docroot.
+
+# The bundle below runs its promises in the order they are written, whatever the caller sets:
+# the check of nginx's config has to come after the files that change it.
+body file control
+{
+      evaluation_order => "top_down";
+}
+
 bundle agent hello_web(docroot, title, note)
 {
   vars:
@@ -55,11 +63,22 @@ bundle agent hello_web(docroot, title, note)
         delete => tidy,
         classes => if_repaired("nginx_config_changed");
 
+  classes:
+      # nginx -t, on every run, so a config that nginx rejects fails every run until it's
+      # fixed, not only the run that wrote it. -q prints only what's wrong.
+      "nginx_config_ok"
+        expression => returnszero("/usr/sbin/nginx -t -q", "noshell");
+
+  commands:
+    # the same check again, as a command, so the run reports it as an error
+    !nginx_config_ok::
+      "/usr/sbin/nginx -t -q";
+
   services:
       # running now, and started at boot
       "$(service)" service_policy => "start";
 
-    # a change to the config reloads nginx rather than restarting it
-    nginx_config_changed::
+    # a change to the config reloads nginx rather than restarting it, once nginx accepts it
+    nginx_config_changed.nginx_config_ok::
       "$(service)" service_policy => "reload";
 }
