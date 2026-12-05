@@ -50,8 +50,8 @@ SSH_OPTS := -i $(KEY) -o ProxyCommand='nc -U $(SSH_SOCK)' -o IdentitiesOnly=yes 
 	-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 SSH := ssh $(SSH_OPTS) ubuntu@guest
 
-# Commits site/ into DataKit's repository, whatever your Git settings are.
-GIT_DB := git --git-dir=$(DB)/.git --work-tree=site -c user.name=publish \
+# Commits share/ into DataKit's repository, whatever your Git settings are.
+GIT_DB := git --git-dir=$(DB)/.git --work-tree=share -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 
 # The braces matter: without them, `! $(call alive,...)` negates only the first test.
@@ -123,20 +123,20 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit site/index.html to the master branch. The guest serves it straight from DataKit, so
-# this changes the page without Ansible, and works whether the VM is running or not.
+# Commit share/hello.txt to the master branch of the database the guest mounts. Nothing in the
+# VM depends on it: it's there to try the database out. Works whether the VM is running or not.
 # read-tree starts from the branch's latest commit, which may not be one made here.
 publish: $(DB)
 	@if $(GIT_DB) rev-parse -q --verify HEAD >/dev/null; then $(GIT_DB) read-tree HEAD; fi
-	@$(GIT_DB) add -f index.html
+	@$(GIT_DB) add -f hello.txt
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \
-		$(GIT_DB) commit -q --no-verify -m "Publish site/index.html" && \
+		$(GIT_DB) commit -q --no-verify -m "Publish share/hello.txt" && \
 		echo "Published as commit $$($(GIT_DB) rev-parse --short HEAD)."; \
 	fi
 
-provision: publish
+provision:
 	ansible-playbook playbook.yaml
 
 verify:
@@ -182,7 +182,7 @@ destroy:
 	@$(call stop,$(DATAKIT_PID))
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. ../../compile/Makefile pins the commit; override it
+# HyperKit isn't in Homebrew, so build it. ../../compile/mise.toml pins the commit; override it
 # with HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
 	$(MAKE) --no-print-directory -C ../../compile hyperkit OUT_DIR=$(CURDIR)/build

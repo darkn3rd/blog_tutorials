@@ -245,12 +245,17 @@ check_project() {
   fi
 }
 
+# check_tutorial_project DIR [FILE...]: the files every HyperKit Ansible tutorial needs, the
+# shared roles included, plus any FILEs of its own. Paths are relative to DIR.
 check_tutorial_project() {
-  local -r DIR=$1
+  local -r DIR=$1 ROLES=../../provision/ansible/roles
   shift
-  check_project "$DIR" "Makefile, cloud-init/, playbook, inventory, site/ and compile/" \
+  check_project "$DIR" "Makefile, cloud-init/, playbook, inventory, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data playbook.yaml \
-    inventory.yaml ansible.cfg site/index.html site/nginx.conf ../../compile/Makefile "$@"
+    inventory.yaml ansible.cfg ../../compile/Makefile \
+    "$ROLES"/common_base/tasks/main.yaml "$ROLES"/hello_web/tasks/main.yaml \
+    "$ROLES"/hello_web/handlers/main.yaml "$ROLES"/hello_web/defaults/main.yaml \
+    "$ROLES"/hello_web/templates/nginx.conf.j2 "$ROLES"/hello_web/templates/index.html.j2 "$@"
 }
 
 # ---------------------------------------------------------------------

@@ -1,0 +1,12 @@
+<%- | String[1] $page_title, String[1] $page_note | -%>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title><%= $page_title %> example</title>
+  </head>
+  <body>
+    <h1>Hello from <%= $page_title %></h1>
+    <p>Served by nginx on Ubuntu LTS, <%= $page_note %>.</p>
+  </body>
+</html>

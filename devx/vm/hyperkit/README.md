@@ -1,20 +1,24 @@
 # HyperKit on Intel Macs
 
 These tutorials run an Ubuntu virtual machine with
-[HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible, or with Chef
-using [Cinc](https://cinc.sh/). They differ in how the VM gets its network, and `datakit` also
-gives it a [DataKit](https://github.com/moby/datakit) database.
+[HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible, with Chef using
+[Cinc](https://cinc.sh/), or with Puppet using [OpenVox](https://voxpupuli.org/openvox/). They
+differ in how the VM gets its network, and `datakit` also gives it a
+[DataKit](https://github.com/moby/datakit) database.
 
 | Folder | Network | Needs `sudo` | Web page |
 | --- | --- | --- | --- |
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
 | [`vpnkit/ansible`](vpnkit/ansible) | vpnkit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/chef`](vpnkit/chef) | vpnkit, with SSH through a Unix socket; cookbooks copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
+| [`vpnkit/puppet`](vpnkit/puppet) | vpnkit, with SSH through a Unix socket; manifests copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
 | [`datakit/ansible`](datakit/ansible) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/chef`](datakit/chef) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the cookbooks and roles | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/puppet`](datakit/puppet) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
 
-Each folder has its own Makefile and README. Run `make` from inside it.
+Each folder has its own Makefile and README. Run `make` from inside it. [`vpnkit/`](vpnkit) and
+[`datakit/`](datakit) have a short README of their own about those pieces.
 
 ## Who does what
 
@@ -27,11 +31,23 @@ Each folder has its own Makefile and README. Run `make` from inside it.
 The Makefiles run the mise tasks themselves when something is missing, so mise is required.
 `compile/` and each tutorial have all three.
 
+## Configuring
+
+The Ansible tutorials share one set of roles, in
+[`provision/ansible/roles`](provision/ansible/roles). Each tutorial's `playbook.yaml` says which
+roles its VM gets, and its `ansible.cfg` where to find them.
+
+| Role | Does | Used by |
+| --- | --- | --- |
+| `common_base` | Refreshes apt's package lists when they're over a day old | All four |
+| `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
+| `hello_web` | Installs nginx and the web page, and checks the nginx config on every run | All four |
+
 ## Compiling
 
 HyperKit, vpnkit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
 pinned commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
-you, so keep `compile/` with them if you copy one elsewhere.
+you, so keep `compile/` and `provision/` with them if you copy one elsewhere.
 
 | Target | Compiles | Used by |
 | --- | --- | --- |

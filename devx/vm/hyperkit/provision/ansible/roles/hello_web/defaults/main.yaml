@@ -1,0 +1,5 @@
+---
+# the folder nginx serves the web page from
+hello_web_docroot: /var/www/example
+# what the web page says it runs on, in its title and heading
+hello_web_title: HyperKit

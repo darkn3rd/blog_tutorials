@@ -4,8 +4,8 @@ This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
 configures it with Ansible. A Makefile drives every step: building HyperKit, downloading the
 image, creating the disk, building the cloud-init seed, booting the VM and shutting it down.
-The playbook sets up a small web server so there is something to see once the VM is
-configured.
+The playbook applies two roles, which set up a small web server so there is something to see
+once the VM is configured.
 
 HyperKit is built on Apple's Hypervisor framework and is based on xhyve and bhyve. Its last
 commit was in February 2022. Read [Things to know](#things-to-know) before you rely on it.
@@ -46,13 +46,17 @@ OCaml to read qcow2 disks, but the plain build used here doesn't need it.
 | --- | --- |
 | `Makefile` | Builds HyperKit, creates the disk and seed, starts and stops the VM |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook that configures the VM |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common_base` then `hello_web`, and the web page's title |
+| `../../provision/ansible/roles/common_base/` | What every host gets first: apt's package lists, refreshed before any package is installed |
+| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, and templates for the web page and web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, in the `web` group |
-| `ansible.cfg` | Ansible settings |
-| `site/` | The web page and web server config that the playbook copies into the VM |
+| `ansible.cfg` | Ansible settings, including where the shared roles are |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
-| `../../compile/` | Its `Makefile` builds HyperKit and its `mise.toml` fetches the source; shared with the vpnkit tutorial |
+| `../../compile/` | Its `Makefile` builds HyperKit and its `mise.toml` fetches the source; shared by the HyperKit tutorials |
+
+`compile/` and `provision/` are outside this folder, so keep them with it if you copy it
+elsewhere.
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -119,15 +123,52 @@ defaults were tested.
 
 ## Changing the configuration
 
-Edit `site/index.html`, then run:
+The roles are in `../../provision/ansible/roles/`, which the HyperKit tutorials share, so a
+change there applies to all of them. What is particular to this tutorial is in
+`playbook.yaml`.
+
+Edit the web page, in `../../provision/ansible/roles/hello_web/templates/index.html.j2`, or
+anything else in the roles. On a VM that has been provisioned, you can first see what would
+change, without changing it:
+
+```bash
+ansible-playbook playbook.yaml -e ansible_host="$(make -s url | sed 's|http://||')" --check --diff
+```
+
+Then apply it:
 
 ```bash
 make provision
 ```
 
-Ansible copies the new page into the VM. Because the file changed, the task notifies the
+Ansible writes the new page into the VM. Because the file changed, the task notifies the
 `Reload nginx` handler, which reloads the web server. Run `make provision` again without
-changes and Ansible reports `changed=0`, and the handler doesn't run.
+changes and Ansible reports `changed=0`, and the handler doesn't run. When apt's package lists
+are over a day old, refreshing them counts as one change.
+
+Ansible also corrects drift: if a file it manages is edited in the guest, the next
+`make provision` puts it back. To roll back, restore the old version of the file and run
+`make provision` again.
+
+`hello_web` runs `nginx -t` on every `make provision`. If nginx rejects its config, the run
+fails, and keeps failing until the config is fixed. Meanwhile nginx keeps running with the old
+config, but it can't restart while the bad file is on disk. `--check` skips this test.
+
+Two variables set what the page says and where it goes:
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `hello_web_title` | `HyperKit` | The page's title and heading |
+| `hello_web_docroot` | `/var/www/example` | The folder the page is served from, and nginx's `root` |
+
+Override the folder in `playbook.yaml`, the inventory or on the command line:
+
+```bash
+ansible-playbook playbook.yaml -e ansible_host="$(make -s url | sed 's|http://||')" -e hello_web_docroot=/var/www/other
+```
+
+The VM's address changes, so a command run without `make` has to pass it, as above. The old
+folder stays in place.
 
 ## Things to know
 
@@ -207,23 +248,43 @@ grep -B1 -A4 'name=dev' /var/db/dhcpd_leases
 ## Tested
 
 On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit at the pinned commit,
-Ansible core 2.21, `qemu-img` 11.0.1:
+Ansible core 2.21, `qemu-img` 11.0.1, from a terminal that could reach the VM (see
+[Troubleshooting](#troubleshooting)). HyperKit and the Ubuntu files were copied from an
+earlier build on the same Mac:
+
+- `make doctor` and `make up` on a new VM
+- `make provision` (34 seconds), after which the guest had received 36 MB since it booted,
+  `make verify` returning `200 OK`, and a second `make provision`, which reported `changed=0`
+- `make provision` with apt's last update made to look two days old, which reported
+  `changed=1`, and once more, which reported `changed=0`
+- An edit to the web page template, which stayed off the web server until `make provision`;
+  `ansible-playbook --check --diff`, which showed the change and applied nothing; then
+  restoring the file
+- A line added to the page by hand in the guest, which `make provision` removed
+- A change to the web server config template, which `make provision` applied and reloaded
+  nginx for
+- Another `hello_web_docroot` on the command line, which nginx's `root` and the page followed,
+  and another `hello_web_title`
+- A config that nginx rejects, which made `make provision` fail while the page stayed served,
+  then succeed once fixed
+- `make halt`, `make up` from a stopped VM and `make reload`, with the page served
+- An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
+  it active
+- `make doctor` with the VM running, and `make destroy` after `make halt`
+
+The `nginx -t` check was added to `hello_web` after these runs, and has not been run in this
+tutorial.
+
+An earlier version of this project, without roles, was also tested:
 
 - Building HyperKit with `../../compile`, which signs it
 - A fresh `make up PROVISION=true`, which took 71 seconds with the build and downloads done,
-  with the page returning `200 OK` and the guest disk grown to 19 GB
-- `make provision` a second time, which reported `changed=0`
-- `make halt` (4 seconds), `make up` from a stopped VM (16 seconds) and `make reload`
-  (22 seconds)
+  and the guest disk grown to 19 GB
 - `make destroy` on a running VM, which killed HyperKit with `sudo` and left no process behind
-- `make doctor`
-
-On macOS 26.6.2, before this project moved to this folder:
-
-- The guest staying up through 3 minutes idle, with the page still served
-- `mise run deps` and `mise run versions`
+- On macOS 26.6.2: the guest staying up through 3 minutes idle, `mise run deps` and
+  `mise run versions`
 
 Not tested: the downloads, because the image, kernel and initrd were copied into `images/`
-instead; `make ssh`; `make purge`; the `halt` fallback that kills HyperKit; running without
-root; changing `CPUS`, `MEMORY` or `DISK_SIZE`; a longer run than a few minutes; and any Mac
-other than the one above. The timings are from single runs.
+instead; `make purge`; the `halt` fallback that kills HyperKit; running without root; changing
+`CPUS`, `MEMORY` or `DISK_SIZE`; a longer run than a few minutes; and any Mac other than the
+one above. The timings are from single runs.

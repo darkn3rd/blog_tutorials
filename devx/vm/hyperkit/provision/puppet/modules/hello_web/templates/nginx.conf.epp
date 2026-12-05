@@ -1,8 +1,9 @@
+<%- | String[1] $docroot | -%>
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
 
-    root /var/www/example;
+    root <%= $docroot %>;
     index index.html;
 
     location / {
