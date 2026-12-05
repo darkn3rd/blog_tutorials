@@ -61,7 +61,7 @@ GIT_DB := git --git-dir=$(DB)/.git --work-tree=. -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 # where the guest sees the latest commit, through the DataKit mount
 PUPPET_DIR := /mnt/db/branch/master/ro
-MOUNT_UNIT := modules/datakit_mount/files/mnt-db.mount
+MOUNT_UNIT := ../../provision/puppet/modules/datakit_mount/files/mnt-db.mount
 # puppet apply, with the manifests and modules in PUPPET_DIR in the guest
 APPLY = sudo /opt/puppetlabs/bin/puppet apply --modulepath=$(PUPPET_DIR)/modules \
 	--detailed-exitcodes --color=false $(PUPPET_DIR)/manifests/site.pp
@@ -135,12 +135,13 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit manifests/ and modules/ to DataKit's database, the share the guest reads them from.
+# Commit manifests/ and the shared modules to DataKit's database, the share the guest reads them from.
 # Nothing in the VM changes until Puppet applies them, and the VM needn't be running.
 # Starting from an empty index makes the commit match your folders, removed files included.
 publish: $(DB)
 	@$(GIT_DB) read-tree --empty
-	@$(GIT_DB) add -f -- manifests modules ':(exclude,glob)**/.DS_Store'
+	@$(GIT_DB) add -f -- manifests ':(exclude,glob)**/.DS_Store'
+	@$(GIT_DB) --work-tree=../../provision/puppet add -f -- modules ':(exclude,glob)**/.DS_Store'
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \

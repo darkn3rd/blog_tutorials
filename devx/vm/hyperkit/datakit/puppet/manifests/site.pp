@@ -1,6 +1,9 @@
 # Every node, which is this VM, gets the database mount and the web server.
 node default {
-  include apt_update
+  include common_base
   include datakit_mount
-  include hello_web
+  class { 'hello_web':
+    page_title => 'HyperKit, vpnkit, DataKit and Puppet',
+    page_note  => "installed by Puppet from DataKit's code share",
+  }
 }

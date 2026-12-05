@@ -1,5 +1,5 @@
 # apt's package lists, refreshed when they're over a day old, before any package is installed.
-class apt_update {
+class common_base {
   # apt touches this file after an update, but not when it can't reach the repositories
   $stamp = '/var/lib/apt/periodic/update-success-stamp'
 

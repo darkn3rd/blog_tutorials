@@ -27,12 +27,13 @@ if check_platform; then
   check_ports "$DIR" HTTP_PORT
   check_downloads "$DIR"
   check_space "$DIR"
-  check_project "$DIR" "Makefile, cloud-init/, manifests/, modules/, scripts/ and compile/" \
+  check_project "$DIR" "Makefile, cloud-init/, manifests/, scripts/, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data manifests/site.pp \
-    modules/hello_web/manifests/init.pp modules/hello_web/templates/nginx.conf.epp \
-    modules/apt_update/manifests/init.pp \
-    modules/hello_web/files/index.html \
-    scripts/install-openvox.sh ../../compile/Makefile
+    ../../provision/puppet/modules/hello_web/manifests/init.pp \
+    ../../provision/puppet/modules/hello_web/templates/nginx.conf.epp \
+    ../../provision/puppet/modules/common_base/manifests/init.pp \
+    ../../provision/puppet/modules/hello_web/templates/index.html.epp scripts/install-openvox.sh \
+    ../../compile/Makefile
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi
 summary "$DIR"

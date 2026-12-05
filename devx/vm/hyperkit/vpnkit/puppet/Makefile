@@ -120,9 +120,9 @@ start: compile image
 bootstrap:
 	$(SSH) "sudo bash -s -- '$(OPENVOX_VERSION)' '$(OPENVOX_URL)' '$(OPENVOX_SHA256)'" <scripts/install-openvox.sh
 
-# Copy manifests/ and modules/ into the guest, removing files you've removed here
+# Copy manifests/ and the shared modules into the guest, removing files you've removed here
 sync:
-	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" manifests modules ubuntu@guest:$(PUPPET_DIR)/
+	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" manifests ../../provision/puppet/modules ubuntu@guest:$(PUPPET_DIR)/
 
 # Without --detailed-exitcodes, puppet apply succeeds even when a resource fails. With it,
 # 0 is no change, 2 is changed, and anything else is a failure.

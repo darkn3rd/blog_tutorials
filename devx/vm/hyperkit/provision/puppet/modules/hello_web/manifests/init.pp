@@ -1,6 +1,10 @@
 # nginx, serving one web page.
 class hello_web (
   String[1] $docroot = '/var/www/example',
+  # what the web page says it runs on, in its title and heading
+  String[1] $page_title = 'HyperKit',
+  # the rest of the page's paragraph, after the web server and Ubuntu
+  String[1] $page_note = 'provisioned by Puppet',
 ) {
   package { 'nginx':
     ensure          => installed,
@@ -14,10 +18,10 @@ class hello_web (
   }
 
   file { "${docroot}/index.html":
-    ensure => file,
-    source => 'puppet:///modules/hello_web/index.html',
-    mode   => '0644',
-    notify => Service['nginx'],
+    ensure  => file,
+    content => epp('hello_web/index.html.epp', { 'page_title' => $page_title, 'page_note' => $page_note }),
+    mode    => '0644',
+    notify  => Service['nginx'],
   }
 
   file { '/etc/nginx/sites-available/example':
