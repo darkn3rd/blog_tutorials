@@ -1,4 +1,4 @@
-# HyperKit, vpnkit and Puppet on Intel Macs, without root
+# HyperKit, VPNKit and Puppet on Intel Macs, without root
 
 This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
@@ -6,7 +6,7 @@ configures it with Puppet, using [OpenVox](https://voxpupuli.org/openvox/), the 
 build of Puppet. Nothing on your Mac runs as root. HyperKit's usual network card uses macOS's
 vmnet framework, which needs `sudo`. This project uses two other pieces instead:
 
-- [vpnkit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
+- [VPNKit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
   internet to install packages. It runs as you, and translates the guest's traffic into
   ordinary socket calls.
 - HyperKit's `virtio-sock` device gives your Mac a Unix socket that reaches the guest's SSH
@@ -26,7 +26,7 @@ rely on this.
 - **The Command Line Tools**, for `git`, `make` and the compiler: `xcode-select --install`.
 - [QEMU](https://www.qemu.org/), only for `qemu-img`, which converts the image to the raw
   format HyperKit reads
-- [opam](https://opam.ocaml.org/) and `pkg-config`, to build vpnkit, which is written in OCaml
+- [opam](https://opam.ocaml.org/) and `pkg-config`, to build VPNKit, which is written in OCaml
 - [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
 
 `ssh` and `rsync` come with macOS.
@@ -44,17 +44,17 @@ Then check the Mac. The doctor changes nothing, and prints the commands that fix
 make doctor
 ```
 
-Neither HyperKit nor vpnkit is in Homebrew, and vpnkit doesn't publish binaries. The first
+Neither HyperKit nor VPNKit is in Homebrew, and VPNKit doesn't publish binaries. The first
 time you run `make up`, the Makefile runs
 [`../../compile/Makefile`](../../compile/Makefile), which fetches both sources with mise and
-builds them into `build/`. Setting up vpnkit installs an OCaml compiler and libraries there, not
+builds them into `build/`. Setting up VPNKit installs an OCaml compiler and libraries there, not
 into your home folder.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything, installs OpenVox and runs it |
+| `Makefile` | Builds HyperKit and VPNKit, creates the disk and seed, starts and stops everything, installs OpenVox and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `manifests/site.pp` | What the VM gets: the `apt_update` and `hello_web` classes |
 | `modules/apt_update/` | Refreshes apt's package lists, before any package is installed |
@@ -62,7 +62,7 @@ into your home folder.
 | `scripts/install-openvox.sh` | Installs the OpenVox agent in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
-| `../../compile/` | Its `Makefile` builds HyperKit and vpnkit and its `mise.toml` fetches and sets up |
+| `../../compile/` | Its `Makefile` builds HyperKit and VPNKit and its `mise.toml` fetches and sets up |
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -70,7 +70,7 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | What the VM needs | How it gets it |
 | --- | --- |
-| Internet access, for `apt` and OpenVox | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
+| Internet access, for `apt` and OpenVox | The guest's network card connects to VPNKit through `.vm/ethernet.sock`. |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
 | The manifests and modules | `rsync`, over that SSH connection, into `/home/ubuntu/puppet` |
 | The web page on `localhost` | `ssh -L` forwards `localhost:8080` to port 80 in the guest, through the same socket. |
@@ -85,9 +85,9 @@ The guest has no address on your network, so nothing else on your network can re
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
-| `make compile` | `mise run compile` | Compile HyperKit and vpnkit, without starting anything |
+| `make compile` | `mise run compile` | Compile HyperKit and VPNKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
-| `make up` | `mise run up` | Build HyperKit and vpnkit, create or start the VM and wait for it, without Puppet |
+| `make up` | `mise run up` | Build HyperKit and VPNKit, create or start the VM and wait for it, without Puppet |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
 | `make bootstrap` | `mise run bootstrap` | Install the OpenVox agent in the guest, if it isn't there |
 | `make sync` | `mise run sync` | `rsync` `manifests/` and `modules/` into the guest |
@@ -95,13 +95,13 @@ The guest has no address on your network, so nothing else on your network can re
 | `make verify` | `mise run verify` | `curl` the web page |
 | `make url` | `mise run url` | Print the web page's address |
 | `make ssh` | `mise run ssh` | SSH into the VM |
-| `make status` | `mise run status` | Report running, stopped or not created, and whether vpnkit and the port forward are running |
-| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop vpnkit and the port forward |
+| `make status` | `mise run status` | Report running, stopped or not created, and whether VPNKit and the port forward are running |
+| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop VPNKit and the port forward |
 | `make reload` | `mise run reload` | `make halt`, then `make up` |
 | `make destroy` | `mise run destroy` | Stop everything and delete `.vm/`, keeping the downloaded files and the builds |
 | `make purge` | `mise run purge` | Delete the downloaded files and the builds |
 
-The first `make up` builds HyperKit, which takes about a minute, and vpnkit, which takes about
+The first `make up` builds HyperKit, which takes about a minute, and VPNKit, which takes about
 9 minutes and leaves about 1.2 GB in `build/`. It also downloads the Ubuntu cloud image, about
 820 MB, plus its kernel and initrd, about 90 MB, into `images/`. It never asks for a password.
 
@@ -127,17 +127,17 @@ same value to every later `make` command.
 | Job | How |
 | --- | --- |
 | Get HyperKit | `compile/mise.toml` clones it at a pinned commit, and `compile/Makefile` builds it with `make`, which also signs it |
-| Get vpnkit | `compile/mise.toml` clones it and sets up `opam` in `build/`, and `compile/Makefile` builds it with `dune` |
+| Get VPNKit | `compile/mise.toml` clones it and sets up `opam` in `build/`, and `compile/Makefile` builds it with `dune` |
 | Get the image, kernel and initrd | `mise run download`: `curl`, then check them against Ubuntu's `SHA256SUMS` |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
 | Set up the guest user | A generated SSH key and a cloud-init seed ISO made with `hdiutil` |
 | Start the network | `vpnkit --ethernet .vm/ethernet.sock`, in the background |
-| Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the vpnkit network card, the vsock device and the seed ISO |
+| Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the VPNKit network card, the vsock device and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
 | Install OpenVox | In the guest: `curl` the pinned package, check its SHA-256, `apt-get install` it, then disable its agent service |
 | Configure | `rsync`, then `sudo puppet apply` in the guest |
-| Track the VM state | PID files for HyperKit, vpnkit and the tunnel |
+| Track the VM state | PID files for HyperKit, VPNKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running |
 
 ## Changing the configuration
@@ -186,7 +186,7 @@ Makefile. Change all three together; the URL also names the major version, as `o
   day old, before any package. A package source you add yourself isn't fetched until then. If
   the repositories can't be reached, `apt-get update` still succeeds, and the next run tries
   again.
-- **vpnkit can't forward a host port to the guest by itself,** so the web page reaches your Mac
+- **VPNKit can't forward a host port to the guest by itself,** so the web page reaches your Mac
   through an `ssh -L` tunnel.
 - **SSH over vsock relies on Ubuntu's systemd,** which listens on a vsock port on its own.
   Another distribution may not.
@@ -227,7 +227,7 @@ frozen. Run `make destroy up`.
 
 ### The guest has no internet access
 
-Check that vpnkit is running with `make status`, and read its log:
+Check that VPNKit is running with `make status`, and read its log:
 
 ```bash
 tail -50 .vm/vpnkit.log
@@ -260,7 +260,7 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 
 ## Tested
 
-On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and vpnkit at the pinned
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and VPNKit at the pinned
 commits, OpenVox agent 9.5.0, `qemu-img` 11.0.1, as a normal user. The two programs and the
 Ubuntu files were copied from an earlier build on the same Mac, so this project's own compile
 and download weren't run:
