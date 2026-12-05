@@ -277,6 +277,9 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
   `promises.cf` makes the standard library's package module for the platform the default, so
   `hello_web` names none. Only Ubuntu has been run: `common_base` uses `apt-get`, and
   `scripts/install-cfengine.sh` sets up only the `apt_get` package module.
+- **The page's title and note can hold quotes or a backslash.** `hello_web` hands them, and
+  the docroot, to its templates with `mergedata()`, which takes each value as a string rather
+  than pasting it into JSON text, so no value can break the data the templates get.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than
   100 characters. Run `make` from this folder.

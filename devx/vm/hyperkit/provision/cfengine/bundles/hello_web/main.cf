@@ -42,14 +42,16 @@ bundle agent hello_web(docroot, title, note)
         create => "true",
         template_method => "mustache",
         edit_template => "$(this.promise_dirname)/templates/index.html.mustache",
-        template_data => parsejson('{ "title": "$(title)", "note": "$(note)" }'),
+        # bare names, not "$(title)": mergedata() takes their values as strings, so quotes or a
+        # backslash in them can't break the JSON
+        template_data => mergedata('{ "title": title, "note": note }'),
         perms => mog("644", "root", "root");
 
       "$(config)"
         create => "true",
         template_method => "mustache",
         edit_template => "$(this.promise_dirname)/templates/nginx.conf.mustache",
-        template_data => parsejson('{ "docroot": "$(docroot)" }'),
+        template_data => mergedata('{ "docroot": docroot }'),
         perms => mog("644", "root", "root"),
         classes => if_repaired("nginx_config_changed");
 
