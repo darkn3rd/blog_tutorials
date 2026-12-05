@@ -35,6 +35,14 @@ link '/etc/nginx/sites-enabled/default' do
   notifies :reload, 'service[nginx]'
 end
 
+# A rejected config fails the reload only once: on the next run the files already match, so
+# nothing notifies the service. Check it on every run. The command runs only when the same
+# check in not_if fails, so a good config reports no update.
+execute 'nginx -t' do
+  command 'nginx -t'
+  not_if 'nginx -t'
+end
+
 service 'nginx' do
   supports status: true, restart: true, reload: true
   action %i(enable start)
