@@ -1,11 +1,11 @@
-# HyperKit, vpnkit, DataKit and Chef on Intel Macs, without root
+# HyperKit, VPNKit, DataKit and Chef on Intel Macs, without root
 
 This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
 configures it with Chef, using [Cinc](https://cinc.sh/), the free build of Chef Infra Client.
 Nothing on your Mac runs as root. Three programs work together:
 
-- [vpnkit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
+- [VPNKit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
   internet to install packages.
 - [DataKit](https://github.com/moby/datakit) serves a Git repository on your Mac as a
   filesystem, using the 9P protocol. HyperKit's `virtio-9p` device connects the guest to it.
@@ -42,7 +42,7 @@ you rely on this.
 - **The Command Line Tools**, for `git`, `make` and the compiler: `xcode-select --install`.
 - [QEMU](https://www.qemu.org/), only for `qemu-img`, which converts the image to the raw
   format HyperKit reads
-- [opam](https://opam.ocaml.org/) and `pkg-config`, to build vpnkit and DataKit, which are
+- [opam](https://opam.ocaml.org/) and `pkg-config`, to build VPNKit and DataKit, which are
   written in OCaml
 - [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
 - About 3.5 GB of free space for the builds and the Ubuntu files, plus the VM's disk as it
@@ -72,15 +72,19 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, publishes, starts and stops everything, installs Cinc and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `roles/web.json` | What the VM gets: the run list, `apt_update`, `datakit_mount`, then `hello_web` |
-| `cookbooks/apt_update/` | Refreshes apt's package lists, before any package is installed |
-| `cookbooks/datakit_mount/` | The systemd unit that mounts DataKit, and the recipe that manages it |
-| `cookbooks/hello_web/` | nginx: its recipe, the web page and a template for the web server config |
+| `roles/web.json` | What the VM gets: the run list, `common_base`, `datakit_mount`, then `hello_web`, and the web page's title and note |
 | `client.rb` | Cinc's settings for chef zero |
 | `scripts/install-cinc.sh` | Installs Cinc in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
+| `../../provision/chef/cookbooks/common_base/` | Refreshes apt's package lists, before any package is installed |
+| `../../provision/chef/cookbooks/datakit_mount/` | The systemd unit that mounts DataKit, and the recipe that manages it |
+| `../../provision/chef/cookbooks/hello_web/` | nginx: its recipe, default attributes, and templates for the web page and the web server config |
+
+The last rows are outside this folder: `make publish` and `make bootstrap` need the cookbooks,
+and the builds need `compile/`. If you copy this tutorial elsewhere, keep `compile/` and
+`provision/` with it, two folders up, as they are here.
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -88,7 +92,7 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | What the VM needs | How it gets it |
 | --- | --- |
-| Internet access, for `apt` and Cinc | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
+| Internet access, for `apt` and Cinc | The guest's network card connects to VPNKit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
 | The Chef code, web page included | The `master` branch, at `/mnt/db/branch/master/ro` |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
@@ -97,8 +101,8 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 DataKit listens only on its socket in `.vm/`, not on a network port, and the guest has no
 address on your network.
 
-nginx doesn't read the share. Chef copies the page from the cookbook into `/var/www/example`,
-the `docroot` attribute of `hello_web`, which also sets nginx's `root`.
+nginx doesn't read the share. Chef writes the page from the cookbook's template into
+`/var/www/example`, the `docroot` attribute of `hello_web`, which also sets nginx's `root`.
 
 ## Usage
 
@@ -108,18 +112,18 @@ the `docroot` attribute of `hello_web`, which also sets nginx's `root`.
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
-| `make compile` | `mise run compile` | Compile HyperKit, vpnkit and DataKit, without starting anything |
+| `make compile` | `mise run compile` | Compile HyperKit, VPNKit and DataKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without Chef |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
-| `make publish` | `mise run publish` | Commit `client.rb`, `cookbooks/` and `roles/` to DataKit's database |
+| `make publish` | `mise run publish` | Commit `client.rb`, `roles/` and the shared cookbooks to DataKit's database |
 | `make bootstrap` | `mise run bootstrap` | Install Cinc in the guest, if it isn't there, and mount the database |
 | `make provision` | `mise run provision` | `make publish bootstrap`, then `cinc-client` in the guest |
 | `make verify` | `mise run verify` | `curl` the web page |
 | `make url` | `mise run url` | Print the web page's address |
 | `make ssh` | `mise run ssh` | SSH into the VM |
-| `make status` | `mise run status` | Report running, stopped or not created, and whether vpnkit, DataKit and the port forward are running |
-| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, vpnkit and DataKit |
+| `make status` | `mise run status` | Report running, stopped or not created, and whether VPNKit, DataKit and the port forward are running |
+| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, VPNKit and DataKit |
 | `make reload` | `mise run reload` | `make halt`, then `make up` |
 | `make destroy` | `mise run destroy` | Stop everything and delete `.vm/`, **including the database**, keeping the downloaded files and the builds |
 | `make purge` | `mise run purge` | Delete the downloaded files and the builds |
@@ -149,7 +153,7 @@ same value to every later `make` command.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit and vpnkit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
+| Get HyperKit and VPNKit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
 | Get DataKit | The same, after `compile/mise.toml` sets up an OCaml 4.07.1 compiler and DataKit's libraries with `opam` |
 | Get the image, kernel and initrd | `mise run download`: `curl`, then check them against Ubuntu's `SHA256SUMS` |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
@@ -159,24 +163,26 @@ same value to every later `make` command.
 | Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the network card, the vsock and 9P devices and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
-| Publish | `git` commits `client.rb`, `cookbooks/` and `roles/` to `master` |
+| Publish | `git` commits `client.rb`, `roles/` and the shared cookbooks to `master` |
 | Install Cinc | In the guest: `curl` the pinned package, check its SHA-256, then `apt-get install` it |
 | Mount the database | Over SSH: install the systemd mount unit from `datakit_mount` and start it |
 | Configure | `sudo cinc-client --local-mode` in the guest, with the `web` role, its settings and cookbooks on the mount |
-| Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
+| Track the VM state | PID files for HyperKit, VPNKit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
 ## Changing the configuration
 
-Edit the web page, in `cookbooks/hello_web/files/default/index.html`, or anything else in
-`cookbooks/` or `roles/`, then run:
+Edit the web page's template,
+`../../provision/chef/cookbooks/hello_web/templates/default/index.html.erb`, which both
+Chef tutorials use, its title and note in `roles/web.json`, or anything else in `roles/` or
+`../../provision/chef/cookbooks/`, then run:
 
 ```bash
 make provision
 ```
 
 It publishes the change to the share, and Chef applies it. Run it again without changes and
-nothing is published, Chef reports `0/13 resources updated`, and nginx isn't reloaded. When
+nothing is published, Chef updates no resources, and nginx isn't reloaded. When
 apt's package lists are over a day old, it also refreshes them.
 
 The two steps are separate, so you can watch a change being managed:
@@ -196,8 +202,15 @@ git -C .vm/db log --oneline master
 ```
 
 The page is served from the `docroot` attribute of `hello_web`, `/var/www/example` by
-default, which also sets nginx's `root`. Change it in
-`cookbooks/hello_web/attributes/default.rb`. Chef leaves the old folder in place.
+default, which also sets nginx's `root`. To use another folder in this tutorial, add this line
+to the `hello_web` block under `default_attributes` in `roles/web.json`, with a comma after the
+line before it:
+
+```json
+"docroot": "/var/www/other"
+```
+
+Chef leaves the old folder in place.
 
 The version of Cinc is set by `CINC_VERSION`, `CINC_URL` and `CINC_SHA256` in the Makefile.
 Change all three together.
@@ -206,8 +219,9 @@ Change all three together.
 
 - **Root in the guest can rewrite the share,** and Chef runs what it finds there as root.
   DataKit asks for no password. Don't put secrets in the code.
-- **`make publish` replaces the `master` branch's contents** with your `client.rb`,
-  `cookbooks/` and `roles/`, whether or not you've committed them to your own repository.
+- **`make publish` replaces the `master` branch's contents** with your `client.rb`, `roles/`
+  and `../../provision/chef/cookbooks/`, whether or not you've committed them to your own
+  repository.
   Commits made to that branch elsewhere stay in its history, not in its files.
 - **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
   DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
@@ -220,7 +234,7 @@ Change all three together.
 - **DataKit's repository is the `.git` folder inside the path you give it.**
 - **DataKit has no file times.** Every file on the share is dated 1970. The files Chef installs
   get real dates.
-- **apt's package lists are refreshed at most once a day,** by the `apt_update` cookbook, when
+- **apt's package lists are refreshed at most once a day,** by the `common_base` cookbook, when
   apt's last successful update is over a day old. A package source you add yourself isn't
   fetched until then.
 - **Cinc can't write to the mount,** so `client.rb` sends its cache, ID file and node files to
@@ -299,7 +313,11 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 
 ## Tested
 
-On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
+These runs were made before the cookbooks moved to `../../provision/chef/`, `apt_update` became
+`common_base` and the web page became a template. The code as it is now hasn't been run on a
+VM.
+
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, VPNKit and DataKit at the
 pinned commits, Cinc Client 19.4.46, `qemu-img` 11.0.1, as a normal user:
 
 - `make doctor`, `mise run doctor` and `make up` on a new VM
