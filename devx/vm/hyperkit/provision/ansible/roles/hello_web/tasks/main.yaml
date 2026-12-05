@@ -1,0 +1,51 @@
+---
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    lock_timeout: 120
+
+- name: Create the site root
+  ansible.builtin.file:
+    path: "{{ hello_web_docroot }}"
+    state: directory
+    mode: "0755"
+
+- name: Write the web page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ hello_web_docroot }}/index.html"
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Write the site config
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/sites-available/example
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable the site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/example
+    dest: /etc/nginx/sites-enabled/example
+    state: link
+  notify: Reload nginx
+
+- name: Disable the default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+# A rejected config fails the reload only once: on the next run the file already matches, so
+# nothing notifies the handler. Check it on every run.
+- name: Check the nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Start nginx on boot
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

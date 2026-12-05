@@ -1,4 +1,4 @@
-# Compile HyperKit, vpnkit and DataKit from source, and download gvproxy. None is in Homebrew.
+# Compile HyperKit, VPNKit and DataKit from source, and download gvproxy. None is in Homebrew.
 #
 #   make                    compile all three and fetch gvproxy into build/
 #   make hyperkit           compile one
@@ -42,7 +42,7 @@ $(OUT_DIR)/hyperkit:
 	$(SUBMAKE) -C $(HYPERKIT_SRC) CFLAGS_WARN=-w
 	cp $(HYPERKIT_SRC)/build/hyperkit $@
 
-# vpnkit publishes no binaries. The first setup installs an OCaml compiler and libraries, which
+# VPNKit publishes no binaries. The first setup installs an OCaml compiler and libraries, which
 # takes several minutes.
 $(OUT_DIR)/vpnkit:
 	mkdir -p $(OUT_DIR)

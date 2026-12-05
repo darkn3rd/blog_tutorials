@@ -2,7 +2,7 @@
 #
 #   make                    compile both builds and fetch gvproxy into build/
 #   make xhyve              xhyve as it is
-#   make xhyve-vpnkit       xhyve with HyperKit's vpnkit network card added
+#   make xhyve-vpnkit       xhyve with HyperKit's VPNKit network card added
 #   make gvproxy            fetch gvproxy, which is published as a binary
 #   make OUT_DIR=DIR ...    use DIR instead of build/
 #   make doctor             check what's needed, and print fixes

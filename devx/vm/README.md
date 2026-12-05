@@ -7,9 +7,10 @@ Folders are named by VM tool first, then by configuration tool, such as
 `vagrant/virtualbox/ansible`. Every tutorial stands on its own, with its own README.
 
 The configuration installs a small web server and copies in a page, so there is something
-to check once the VM is configured. Most tutorials use Ansible. Two also have a
-[CFEngine](https://cfengine.com/) version; other configuration tools, such as Puppet or Chef, go
-in folders next to `ansible`.
+to check once the VM is configured. Most tutorials use Ansible. Some also have CFEngine, Chef,
+Puppet or Salt versions, with [CFEngine](https://cfengine.com/), [Cinc](https://cinc.sh/),
+[OpenVox](https://voxpupuli.org/openvox/) and [Salt](https://saltproject.io/); other
+configuration tools go in folders next to `ansible`.
 
 ## Folders
 
@@ -23,11 +24,19 @@ in folders next to `ansible`.
 | [`xhyve/gvproxy/ansible`](xhyve/gvproxy/ansible) | A patched xhyve with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`virtualbox/ansible`](virtualbox/ansible) | VirtualBox, with `VBoxManage` from a Makefile | VirtualBox | Ansible |
 | [`hyperkit/base/ansible`](hyperkit/base/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/cfengine`](hyperkit/vpnkit/cfengine) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | CFEngine |
+| [`hyperkit/base/salt`](hyperkit/base/salt) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Salt |
+| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/vpnkit/cfengine`](hyperkit/vpnkit/cfengine) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | CFEngine |
+| [`hyperkit/vpnkit/chef`](hyperkit/vpnkit/chef) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/vpnkit/salt`](hyperkit/vpnkit/salt) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Salt |
 | [`hyperkit/gvproxy/ansible`](hyperkit/gvproxy/ansible) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/cfengine`](hyperkit/datakit/cfengine) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | CFEngine |
+| [`hyperkit/gvproxy/salt`](hyperkit/gvproxy/salt) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Salt |
+| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/datakit/cfengine`](hyperkit/datakit/cfengine) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | CFEngine |
+| [`hyperkit/datakit/chef`](hyperkit/datakit/chef) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Chef (Cinc) |
+| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/datakit/salt`](hyperkit/datakit/salt) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Salt |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
@@ -69,11 +78,19 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `xhyve/gvproxy/ansible` | Intel only | No | No |
 | `virtualbox/ansible` | Apple Silicon | x86_64; not tested yet | No |
 | `hyperkit/base/ansible` | Intel only | No | No |
+| `hyperkit/base/salt` | Intel only | No | No |
 | `hyperkit/vpnkit/ansible` | Intel only | No | No |
 | `hyperkit/vpnkit/cfengine` | Intel only | No | No |
+| `hyperkit/vpnkit/chef` | Intel only | No | No |
+| `hyperkit/vpnkit/puppet` | Intel only | No | No |
+| `hyperkit/vpnkit/salt` | Intel only | No | No |
 | `hyperkit/gvproxy/ansible` | Intel only | No | No |
+| `hyperkit/gvproxy/salt` | Intel only | No | No |
 | `hyperkit/datakit/ansible` | Intel only | No | No |
 | `hyperkit/datakit/cfengine` | Intel only | No | No |
+| `hyperkit/datakit/chef` | Intel only | No | No |
+| `hyperkit/datakit/puppet` | Intel only | No | No |
+| `hyperkit/datakit/salt` | Intel only | No | No |
 | `libvirt/ansible` | No | Tested | No |
 | `vagrant/virtualbox/ansible` | Yes | Should work; not tested yet | Windows 11, tested |
 | `vagrant/qemu/ansible` | Yes | Not set up | No |
@@ -98,11 +115,19 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `xhyve/gvproxy/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
 | `virtualbox/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
 | `hyperkit/base/ansible` | `ansible-playbook` from the host | The VM's own address, from `make url` |
+| `hyperkit/base/salt` | `salt-call --local` in the guest, with the states copied by `rsync` | The VM's own address, from `make url` |
 | `hyperkit/vpnkit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/vpnkit/cfengine` | `cf-agent` in the guest, with the policy copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/vpnkit/chef` | Chef zero in the guest, with the cookbooks copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/vpnkit/puppet` | `puppet apply` in the guest, with the manifests copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/vpnkit/salt` | `salt-call --local` in the guest, with the states copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/gvproxy/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
-| `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
-| `hyperkit/datakit/cfengine` | `cf-agent` in the guest, with the policy copied from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/gvproxy/salt` | `salt-call --local` in the guest, with the states copied by `rsync` | <http://localhost:8080> |
+| `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/datakit/cfengine` | `cf-agent` in the guest, with the policy read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/datakit/chef` | Chef zero in the guest, with the cookbooks read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/datakit/puppet` | `puppet apply` in the guest, with the manifests read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
+| `hyperkit/datakit/salt` | `salt-call --local` in the guest, with the states read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
 | `vagrant/virtualbox/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
 | `vagrant/qemu/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | <http://localhost:8080> |
@@ -111,19 +136,25 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `vagrant/libvirt/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Linux host | <http://localhost:8080> |
 
 `hyperkit/base/ansible` is for Intel Macs only. It needs `sudo`, and the VM gets its own address
-instead of a `localhost` port. Its README has the details.
+instead of a `localhost` port. Its README has the details. `hyperkit/base/salt` sets up the same
+VM with Salt, run inside it.
 
 `hyperkit/vpnkit/ansible` is also for Intel Macs only, and runs everything as your own user.
-vpnkit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
-cost is a build of vpnkit from source, which takes about 9 minutes. Its README has the details.
+VPNKit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
+cost is a build of VPNKit from source, which takes about 9 minutes. Its README has the details.
 `hyperkit/gvproxy/ansible` also avoids `sudo`, with gvproxy, which is downloaded instead of built
-and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
+and forwards the `localhost` ports itself; `hyperkit/gvproxy/salt` sets up the same VM with Salt.
+`hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
-filesystem; its web page changes with a commit instead of a playbook run.
-`hyperkit/vpnkit/cfengine` and `hyperkit/datakit/cfengine` do the same with CFEngine, which
-runs inside the VM, so the Mac needs neither CFEngine nor Ansible. In
-`hyperkit/datakit/cfengine` the mount carries only the CFEngine policy, and CFEngine installs the
-web page. [`hyperkit/README.md`](hyperkit/README.md) compares them all.
+filesystem; Ansible doesn't depend on it, and installs the web page over SSH.
+`hyperkit/vpnkit/cfengine` and `hyperkit/datakit/cfengine` set up the VPNKit and DataKit VMs
+with CFEngine, `hyperkit/vpnkit/chef` and `hyperkit/datakit/chef` with Chef,
+`hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` with Puppet, and `hyperkit/vpnkit/salt`
+and `hyperkit/datakit/salt` with Salt. All four run inside the VM, so the Mac needs none of them
+nor Ansible. In the DataKit versions the mount carries only the code, and CFEngine, Chef,
+Puppet or Salt installs the web page. The Ansible, CFEngine, Chef, Puppet and Salt tutorials
+each share their roles, bundles, cookbooks, modules or formulas, in `hyperkit/provision`.
+[`hyperkit/README.md`](hyperkit/README.md) compares them all.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
 details.
@@ -135,8 +166,10 @@ HyperKit's socket network card to that commit, so it needs no `sudo` and serves 
 
 ## What every tutorial has
 
-- **A VM named `dev`.** The Ansible configuration targets the `web` host group. The CFEngine
-  tutorials run the bundles that `promises.cf` lists.
+- **A VM named `dev`.** The Ansible configuration targets the `web` host group, the CFEngine
+  tutorials run the bundles that `promises.cf` lists, the Chef tutorials run the `hello_web`
+  cookbook, the Puppet ones apply the `hello_web` class, and the Salt ones apply the states
+  that `top.sls` lists.
 - **The same make targets:**
 
   | Target | What it does |
@@ -152,7 +185,8 @@ HyperKit's socket network card to that commit, so it needs no `sudo` and serves 
   | `make destroy` | Delete the VM, keeping the downloaded image or box |
   | `make purge` | Delete the downloaded image or box |
 
-  The CFEngine tutorials also have `make bootstrap`, which installs CFEngine in the VM.
+  The CFEngine, Chef, Puppet and Salt tutorials also have `make bootstrap`, which installs
+  CFEngine, Cinc, OpenVox or Salt in the VM.
 
   The Ansible tutorials for Vagrant that can provision through Vagrant also have
   `make playbook`, which runs `ansible-playbook` from the host instead.
@@ -219,5 +253,5 @@ The tutorials here are about creating and configuring a VM, so their VMs have no
 
 ## Planned
 
-- Other configuration tools, such as Puppet, Chef and Salt, and CFEngine for more VM tools
+- CFEngine, Chef, Puppet and Salt for more VM tools
 - Windows, with WSL2

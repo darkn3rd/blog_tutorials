@@ -31,7 +31,7 @@ DATAKIT_LOG := $(VM_DIR)/datakit.log
 # DataKit serves the Git repository in this folder over 9P, on the socket below. It reads and
 # writes $(DB)/.git, even though it treats it as a bare repository.
 DB := $(VM_DIR)/db
-# vpnkit listens on this socket for the guest's network card. All the sockets are relative
+# VPNKit listens on this socket for the guest's network card. All the sockets are relative
 # paths because a Unix socket path can't be longer than about 100 characters.
 ETHERNET := $(VM_DIR)/ethernet.sock
 # HyperKit's virtio-9p device connects the guest to DataKit through this socket.
@@ -50,8 +50,8 @@ SSH_OPTS := -i $(KEY) -o ProxyCommand='nc -U $(SSH_SOCK)' -o IdentitiesOnly=yes 
 	-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 SSH := ssh $(SSH_OPTS) ubuntu@guest
 
-# Commits site/ into DataKit's repository, whatever your Git settings are.
-GIT_DB := git --git-dir=$(DB)/.git --work-tree=site -c user.name=publish \
+# Commits share/ into DataKit's repository, whatever your Git settings are.
+GIT_DB := git --git-dir=$(DB)/.git --work-tree=share -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 
 # The braces matter: without them, `! $(call alive,...)` negates only the first test.
@@ -87,7 +87,7 @@ start: compile image $(DB)
 	@if $(RUNNING); then \
 		echo "VM is already running."; \
 	else \
-		echo "Starting vpnkit, DataKit and HyperKit."; \
+		echo "Starting VPNKit, DataKit and HyperKit."; \
 		$(call stop,$(VPNKIT_PID)); \
 		$(call stop,$(DATAKIT_PID)); \
 		rm -rf $(PID) $(ETHERNET) $(DB_SOCK) $(VSOCK); \
@@ -96,7 +96,7 @@ start: compile image $(DB)
 		$(VPNKIT) --ethernet $(ETHERNET) >$(VPNKIT_LOG) 2>&1 </dev/null & echo $$! > $(VPNKIT_PID); \
 		$(DATAKIT) --listen-9p=file://$(DB_SOCK) --git=$(DB) -v >$(DATAKIT_LOG) 2>&1 </dev/null & echo $$! > $(DATAKIT_PID); \
 		for i in $$(seq 1 20); do [ -S $(ETHERNET) ] && [ -S $(DB_SOCK) ] && break; sleep 1; done; \
-		[ -S $(ETHERNET) ] || { echo "vpnkit did not start; see $(VPNKIT_LOG)" >&2; exit 1; }; \
+		[ -S $(ETHERNET) ] || { echo "VPNKit did not start; see $(VPNKIT_LOG)" >&2; exit 1; }; \
 		[ -S $(DB_SOCK) ] || { echo "DataKit did not start; see $(DATAKIT_LOG)" >&2; exit 1; }; \
 		script -q $(CONSOLE) $(HYPERKIT) -A -c $(CPUS) -m $(MEMORY) -U $(UUID) -F $(PID) \
 			-s 0:0,hostbridge -s 31,lpc -l com1,stdio \
@@ -123,20 +123,20 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit site/index.html to the master branch. The guest serves it straight from DataKit, so
-# this changes the page without Ansible, and works whether the VM is running or not.
+# Commit share/hello.txt to the master branch of the database the guest mounts. Nothing in the
+# VM depends on it: it's there to try the database out. Works whether the VM is running or not.
 # read-tree starts from the branch's latest commit, which may not be one made here.
 publish: $(DB)
 	@if $(GIT_DB) rev-parse -q --verify HEAD >/dev/null; then $(GIT_DB) read-tree HEAD; fi
-	@$(GIT_DB) add -f index.html
+	@$(GIT_DB) add -f hello.txt
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \
-		$(GIT_DB) commit -q --no-verify -m "Publish site/index.html" && \
+		$(GIT_DB) commit -q --no-verify -m "Publish share/hello.txt" && \
 		echo "Published as commit $$($(GIT_DB) rev-parse --short HEAD)."; \
 	fi
 
-provision: publish
+provision:
 	ansible-playbook playbook.yaml
 
 verify:
@@ -151,7 +151,7 @@ ssh:
 status:
 	@if $(RUNNING); then \
 		echo "running (hyperkit pid $$(cat $(PID))), http://localhost:$(HTTP_PORT)"; \
-		$(call alive,$(VPNKIT_PID)) && echo "vpnkit running (pid $$(cat $(VPNKIT_PID)))" || echo "vpnkit NOT running"; \
+		$(call alive,$(VPNKIT_PID)) && echo "VPNKit running (pid $$(cat $(VPNKIT_PID)))" || echo "VPNKit NOT running"; \
 		$(call alive,$(DATAKIT_PID)) && echo "DataKit running (pid $$(cat $(DATAKIT_PID)))" || echo "DataKit NOT running"; \
 		$(call alive,$(TUNNEL_PID)) && echo "port forward running (pid $$(cat $(TUNNEL_PID)))" || echo "port forward NOT running"; \
 	elif [ -f $(DISK) ]; then \
@@ -182,12 +182,12 @@ destroy:
 	@$(call stop,$(DATAKIT_PID))
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. ../../compile/Makefile pins the commit; override it
+# HyperKit isn't in Homebrew, so build it. ../../compile/mise.toml pins the commit; override it
 # with HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
 	$(MAKE) --no-print-directory -C ../../compile hyperkit OUT_DIR=$(CURDIR)/build
 
-# vpnkit isn't in Homebrew and doesn't publish binaries, so build it. The first build installs
+# VPNKit isn't in Homebrew and doesn't publish binaries, so build it. The first build installs
 # an OCaml compiler and libraries into build/opam, which takes several minutes. Override the
 # pinned commit with VPNKIT_REF=...
 $(VPNKIT):
