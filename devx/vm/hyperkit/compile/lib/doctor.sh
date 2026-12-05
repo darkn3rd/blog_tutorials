@@ -159,7 +159,7 @@ check_hyperkit_build() {
 }
 
 # check_ocaml_build BUILD_DIR HOW_TO_COMPILE NAME SIZE
-# vpnkit and DataKit are both built with opam, from BUILD_DIR/NAME-src.
+# VPNKit and DataKit are both built with opam, from BUILD_DIR/NAME-src.
 check_ocaml_build() {
   local -r OUT=$1 HOW=$2 NAME=$3 SIZE=$4
   local FREE_GB DIR=$1
@@ -171,7 +171,7 @@ check_ocaml_build() {
   fix "$HOW"
   # both OCaml builds need these, so report them once
   if ((!OCAML_TOOLS_CHECKED)); then
-    check_cmd opam "vpnkit and DataKit are written in OCaml"
+    check_cmd opam "VPNKit and DataKit are written in OCaml"
     check_cmd pkg-config "some OCaml libraries need it"
     OCAML_TOOLS_CHECKED=1
   fi
@@ -245,12 +245,17 @@ check_project() {
   fi
 }
 
+# check_tutorial_project DIR [FILE...]: the files every HyperKit Ansible tutorial needs, the
+# shared roles included, plus any FILEs of its own. Paths are relative to DIR.
 check_tutorial_project() {
-  local -r DIR=$1
+  local -r DIR=$1 ROLES=../../provision/ansible/roles
   shift
-  check_project "$DIR" "Makefile, cloud-init/, playbook, inventory, site/ and compile/" \
+  check_project "$DIR" "Makefile, cloud-init/, playbook, inventory, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data playbook.yaml \
-    inventory.yaml ansible.cfg site/index.html site/nginx.conf ../../compile/Makefile "$@"
+    inventory.yaml ansible.cfg ../../compile/Makefile \
+    "$ROLES"/common_base/tasks/main.yaml "$ROLES"/hello_web/tasks/main.yaml \
+    "$ROLES"/hello_web/handlers/main.yaml "$ROLES"/hello_web/defaults/main.yaml \
+    "$ROLES"/hello_web/templates/nginx.conf.j2 "$ROLES"/hello_web/templates/index.html.j2 "$@"
 }
 
 # ---------------------------------------------------------------------

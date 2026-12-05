@@ -11,12 +11,12 @@ run = [
 ]
 
 [tasks.versions]
-description = "Print the macOS, HyperKit, vpnkit, DataKit, qemu-img and Ansible versions"
+description = "Print the macOS, HyperKit, VPNKit, DataKit, qemu-img and Ansible versions"
 run = '''
 printf "%-14s%s\n" \
   macOS: $(sw_vers --productVersion) \
   HyperKit: $(git -C build/hyperkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
-  vpnkit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  VPNKit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
   DataKit: $(git -C build/datakit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
   qemu-img: $(qemu-img --version | sed -n '1s/.*version \([^ ]*\).*/\1/p') \
   ansible-core: $(ansible --version | sed -n '1s/.* //; 1s/]//p')
@@ -52,7 +52,7 @@ description = "Check that this Mac can run the tutorial, and print fixes"
 run = "make doctor"
 
 [tasks.compile]
-description = "Compile HyperKit, vpnkit and DataKit from source"
+description = "Compile HyperKit, VPNKit and DataKit from source"
 run = "make compile"
 
 [tasks.image]
@@ -64,11 +64,11 @@ description = "Build the three programs, download the image, create or start the
 run = "make up"
 
 [tasks.publish]
-description = "Commit the web page to DataKit's database"
+description = "Commit share/hello.txt to DataKit's database"
 run = "make publish"
 
 [tasks.provision]
-description = "Publish the web page, then run the Ansible playbook on the guest"
+description = "Run the Ansible playbook on the guest"
 run = "make provision"
 
 [tasks.verify]

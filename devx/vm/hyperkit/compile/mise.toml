@@ -1,4 +1,4 @@
-# Dependencies, downloads and setup for compiling HyperKit, vpnkit and DataKit. The Makefile only
+# Dependencies, downloads and setup for compiling HyperKit, VPNKit and DataKit. The Makefile only
 # compiles, and runs these tasks itself when it needs something.
 #
 # Each setting can be overridden from the environment or the make command line. Sources and
@@ -25,7 +25,7 @@ git -C "$src" checkout -q "$ref"
 '''
 
 [tasks."fetch:vpnkit"]
-description = "Clone vpnkit into OUT_DIR and check out the pinned commit"
+description = "Clone VPNKit into OUT_DIR and check out the pinned commit"
 run = '''
 set -eu
 repo="${VPNKIT_REPO:-https://github.com/moby/vpnkit.git}"
@@ -68,7 +68,7 @@ description = "Clone the three sources and download gvproxy"
 depends = ["fetch:hyperkit", "fetch:vpnkit", "fetch:datakit", "fetch:gvproxy"]
 
 [tasks."setup:vpnkit"]
-description = "Set up opam in OUT_DIR with an OCaml compiler and vpnkit's libraries"
+description = "Set up opam in OUT_DIR with an OCaml compiler and VPNKit's libraries"
 depends = ["fetch:vpnkit"]
 run = '''
 set -eu
@@ -99,7 +99,7 @@ run = '''
 set -eu
 command -v opam >/dev/null || { echo "opam is missing; run: mise run deps" >&2; exit 1; }
 out="${OUT_DIR:-$PWD/build}"
-# the same opam folder as vpnkit's, with a separate compiler for each.
+# the same opam folder as VPNKit's, with a separate compiler for each.
 # OPAMNODEPEXTS stops opam from installing system packages itself.
 export OPAMROOT="$(cd "$out" && pwd)/opam" OPAMYES=1 OPAMCOLOR=never OPAMNODEPEXTS=1
 # choosing versions this old can take opam's solver longer than its default limit
@@ -118,9 +118,9 @@ opam install datakit.1.0.0 --deps-only
 '''
 
 [tasks.compile]
-description = "Compile HyperKit, vpnkit and DataKit, and download gvproxy"
+description = "Compile HyperKit, VPNKit and DataKit, and download gvproxy"
 run = "make"
 
 [tasks.doctor]
-description = "Check that this Mac can compile HyperKit, vpnkit and DataKit, and print fixes"
+description = "Check that this Mac can compile HyperKit, VPNKit and DataKit, and print fixes"
 run = "make doctor"
