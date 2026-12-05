@@ -1,0 +1,108 @@
+# Dependencies, downloads and setup are here. The Makefile builds and runs the VM, so the VM
+# tasks here run make, and make runs the download task when a file is missing.
+
+[tasks.deps]
+description = "Install qemu-img and opam if they're missing, and check for the Command Line Tools"
+run = [
+  "xcode-select -p >/dev/null 2>&1 || { echo 'Install the Command Line Tools first: xcode-select --install' >&2; exit 1; }",
+  "command -v qemu-img >/dev/null || brew install qemu",
+  "mise -C ../../compile run deps",
+]
+
+[tasks.versions]
+description = "Print the macOS, HyperKit, vpnkit, DataKit, qemu-img and OpenVox versions"
+run = '''
+printf "%-17s%s\n" \
+  macOS: $(sw_vers --productVersion) \
+  HyperKit: $(git -C build/hyperkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  vpnkit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  DataKit: $(git -C build/datakit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  qemu-img: $(qemu-img --version | sed -n '1s/.*version \([^ ]*\).*/\1/p') \
+  "OpenVox (guest):" $(sed -n 's/^OPENVOX_VERSION ?= //p' Makefile)
+'''
+
+[tasks.fetch]
+description = "Download Ubuntu's image, kernel and initrd"
+run = "make fetch"
+
+# The Makefile runs this for each file it needs
+[tasks.download]
+description = "Download URL to DEST, checked against the SHA256SUMS beside it"
+hide = true
+raw = true
+run = '''
+set -eu
+: "${URL:?set URL}" "${DEST:?set DEST}"
+mkdir -p "$(dirname "$DEST")"
+curl -fL --progress-bar -o "$DEST.part" "$URL"
+sum="$(curl -fsSL "${URL%/*}/SHA256SUMS" | awk -v f="*${URL##*/}" '$2 == f { print $1 }')"
+echo "$sum  $DEST.part" | shasum -a 256 -c - >/dev/null ||
+  { echo "checksum failed for $DEST.part" >&2; exit 1; }
+mv "$DEST.part" "$DEST"
+'''
+
+[tasks.setup]
+description = "Install, compile, download and prepare the VM's files, without starting it"
+depends = ["deps"]
+run = "make compile image"
+
+[tasks.doctor]
+description = "Check that this Mac can run the tutorial, and print fixes"
+run = "make doctor"
+
+[tasks.compile]
+description = "Compile HyperKit, vpnkit and DataKit from source"
+run = "make compile"
+
+[tasks.image]
+description = "Download Ubuntu and prepare the VM's disk and seed"
+run = "make image"
+
+[tasks.up]
+description = "Build the three programs, download the image, create or start the VM and wait for it"
+run = "make up"
+
+[tasks.publish]
+description = "Commit the manifests and modules to DataKit's database"
+run = "make publish"
+
+[tasks.bootstrap]
+description = "Install OpenVox in the guest"
+run = "make bootstrap"
+
+[tasks.provision]
+description = "Publish, bootstrap, then run puppet apply on the guest"
+run = "make provision"
+
+[tasks.verify]
+description = "Check the web page with curl"
+run = "make verify"
+
+[tasks.url]
+description = "Print the web page's address"
+run = "make url"
+
+[tasks.ssh]
+description = "Log into the guest"
+run = "make ssh || true"
+raw = true
+
+[tasks.status]
+description = "Show the VM status"
+run = "make status"
+
+[tasks.halt]
+description = "Shut down the guest"
+run = "make halt"
+
+[tasks.reload]
+description = "Restart the VM, without provisioning unless PROVISION=true"
+run = "make reload"
+
+[tasks.destroy]
+description = "Delete the VM and its database, keeping the downloaded image and the builds"
+run = "make destroy"
+
+[tasks.purge]
+description = "Delete the downloaded image and the builds"
+run = "make purge"
