@@ -1,0 +1,19 @@
+---
+# Checks what hello_web's variables resolve to, on this Mac, without the VM. Run it with make
+# test in a tutorial, or molecule test in the role's folder. verify.yml does it all: there is
+# nothing to create, converge or destroy, so the sequence is only verify.
+ansible:
+  executor:
+    args:
+      ansible_playbook:
+        - --inventory=inventory/
+  cfg:
+    defaults:
+      # the folder this role is in, so the role is found by its name
+      roles_path: ${MOLECULE_PROJECT_DIRECTORY}/..
+  playbooks:
+    verify: verify.yml
+
+scenario:
+  test_sequence:
+    - verify

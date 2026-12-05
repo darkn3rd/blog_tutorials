@@ -50,7 +50,7 @@ KILL := sudo kill "$$(cat $(PID))"; \
 	if $(RUNNING); then sudo kill -9 "$$(cat $(PID))"; fi
 
 .DELETE_ON_ERROR:
-.PHONY: compile fetch image doctor up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile fetch image doctor test up start provision verify url ssh status halt reload destroy purge
 
 # Compile the programs, or prepare the VM's disk and seed, without starting anything.
 compile: $(HYPERKIT)
@@ -62,6 +62,14 @@ fetch: $(IMAGE) $(KERNEL) $(INITRD)
 
 doctor:
 	@scripts/doctor
+
+# Run the Molecule test of the shared hello_web role on this Mac, without the VM. Optional: the
+# tutorial doesn't need it. mise run test-deps installs Molecule; override with MOLECULE=...
+HELLO_WEB := ../../provision/ansible/roles/hello_web
+MOLECULE ?= molecule
+test:
+	@command -v $(firstword $(MOLECULE)) >/dev/null || { echo "make test needs Molecule; see Testing the role in README.md" >&2; exit 1; }
+	cd $(HELLO_WEB) && $(MOLECULE) test
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi

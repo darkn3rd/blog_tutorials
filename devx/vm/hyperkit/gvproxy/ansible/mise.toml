@@ -49,6 +49,14 @@ run = "make compile image"
 description = "Check that this Mac can run the tutorial, and print fixes"
 run = "make doctor"
 
+[tasks.test-deps]
+description = "Install Molecule, which the optional tests need, if it's missing"
+run = "command -v molecule >/dev/null || brew install molecule"
+
+[tasks.test]
+description = "Run the Molecule test of the hello_web role on this Mac, without the VM"
+run = "make test"
+
 [tasks.compile]
 description = "Compile HyperKit from source and download gvproxy"
 run = "make compile"

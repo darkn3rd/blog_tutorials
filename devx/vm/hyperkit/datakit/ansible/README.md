@@ -65,7 +65,7 @@ home folder.
 | `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common_base`, `datakit_mount`, then `hello_web`, and the web page's title |
 | `../../provision/ansible/roles/common_base/` | What every host gets first: apt's package lists, refreshed before any package is installed |
 | `../../provision/ansible/roles/datakit_mount/` | The systemd unit that mounts DataKit at `/mnt/db`, and the tasks that manage it |
-| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, what differs between Linux distributions in `vars/`, and templates for the web page and web server config |
+| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, what differs between Linux distributions in `vars/`, templates for the web page and web server config, and its Molecule test in `molecule/` |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
 | `ansible.cfg` | Ansible settings, including where the shared roles are |
 | `share/hello.txt` | A sample file, which `make publish` commits to DataKit |
@@ -97,6 +97,7 @@ address on your network.
 | | `mise run deps` | Install whichever tools are missing, with Homebrew |
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make test` | `mise run test` | Optional: run the Molecule test of `hello_web` on your Mac, without the VM. See [Testing the role](#testing-the-role) |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
 | `make compile` | `mise run compile` | Compile HyperKit, VPNKit and DataKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
@@ -267,6 +268,48 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 | Configure | `ansible-playbook` on your Mac, over SSH through the vsock socket |
 | Track the VM state | PID files for HyperKit, VPNKit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
+
+## Testing the role
+
+[Molecule](https://docs.ansible.com/projects/molecule/) tests `hello_web` on your Mac, without
+the VM and without changing anything. The test is optional: the tutorial runs without it, and
+without Molecule on your Mac.
+
+Install Molecule, which Homebrew packages with the `ansible` formula this tutorial already
+uses:
+
+```bash
+mise run test-deps
+```
+
+Then run the test:
+
+```bash
+make test
+```
+
+The test, in `../../provision/ansible/roles/hello_web/molecule/default/`, checks what the
+role's variables resolve to. Its inventory has three made-up hosts, all on your Mac: Ubuntu;
+Rocky Linux, which has no file in `vars/` and keeps the values in `vars/default.yaml`; and
+Ubuntu with every variable set in the inventory, an empty list and `''` included. For each,
+`verify.yml` sets the `os_family` fact, runs the role's `tasks/vars.yaml` and compares each
+variable with the host's `expected` values. Molecule runs only its verify step, since there is
+nothing to create, converge or destroy.
+
+`make test` runs `molecule test` in the role's folder. To use another command, run `make test
+MOLECULE='...'`. Molecule's own docs install it with pip, along with `ansible-core`. The test
+has been run with Molecule 26.12.0 installed that way; Homebrew's hasn't been tried.
+
+What the test doesn't cover:
+
+- **The rest of the role.** It runs only `tasks/vars.yaml`: nothing is installed, written or
+  started, and the `nginx -t` check doesn't run. `make provision` and `make verify` show that
+  they work.
+- **The guest's facts.** The test sets only `os_family`, `Debian` for Ubuntu, which is what
+  `tasks/vars.yaml` reads. The install task's choice between apt and another package manager,
+  by the `pkg_mgr` fact, isn't tested.
+- **Other distributions.** Rocky Linux shows the values a family without its own file in
+  `vars/` gets, not that nginx installs or runs there.
 
 ## Things to know
 
