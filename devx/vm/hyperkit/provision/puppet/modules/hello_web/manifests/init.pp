@@ -45,6 +45,20 @@ class hello_web (
     notify  => Service['nginx'],
   }
 
+  # A rejected config fails the reload only once: on the next run the files already match, so
+  # nothing notifies the service. Check it on every apply. The command runs only when the same
+  # check in unless fails, so a good config reports no change.
+  exec { 'nginx -t':
+    command => '/usr/sbin/nginx -t',
+    unless  => '/usr/sbin/nginx -t',
+    require => [
+      File['/etc/nginx/sites-available/example'],
+      File['/etc/nginx/sites-enabled/example'],
+      File['/etc/nginx/sites-enabled/default'],
+    ],
+    before  => Service['nginx'],
+  }
+
   # a change reloads nginx rather than restarting it
   service { 'nginx':
     ensure  => running,
