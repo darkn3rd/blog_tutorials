@@ -1,11 +1,11 @@
-# HyperKit, vpnkit, DataKit and CFEngine on Intel Macs, without root
+# HyperKit, VPNKit, DataKit and CFEngine on Intel Macs, without root
 
 This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
 configures it with [CFEngine](https://cfengine.com/) Community. Nothing on your Mac runs as
 root. Three programs work together:
 
-- [vpnkit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
+- [VPNKit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
   internet to install packages.
 - [DataKit](https://github.com/moby/datakit) serves a Git repository on your Mac as a
   filesystem, using the 9P protocol. HyperKit's `virtio-9p` device connects the guest to it.
@@ -42,7 +42,7 @@ you rely on this.
 - **The Command Line Tools**, for `git`, `make` and the compiler: `xcode-select --install`.
 - [QEMU](https://www.qemu.org/), only for `qemu-img`, which converts the image to the raw
   format HyperKit reads
-- [opam](https://opam.ocaml.org/) and `pkg-config`, to build vpnkit and DataKit, which are
+- [opam](https://opam.ocaml.org/) and `pkg-config`, to build VPNKit and DataKit, which are
   written in OCaml
 - [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
 - About 3.5 GB of free space for the builds and the Ubuntu files, plus the VM's disk as it
@@ -88,7 +88,7 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | What the VM needs | How it gets it |
 | --- | --- |
-| Internet access, for `apt` and CFEngine | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
+| Internet access, for `apt` and CFEngine | The guest's network card connects to VPNKit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
 | The policy, with the bundles | The `master` branch, at `/mnt/db/branch/master/ro/cfengine` |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
@@ -108,7 +108,7 @@ nginx doesn't read the share. CFEngine writes the page from the `hello_web` bund
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
-| `make compile` | `mise run compile` | Compile HyperKit, vpnkit and DataKit, without starting anything |
+| `make compile` | `mise run compile` | Compile HyperKit, VPNKit and DataKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without CFEngine |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
@@ -118,8 +118,8 @@ nginx doesn't read the share. CFEngine writes the page from the `hello_web` bund
 | `make verify` | `mise run verify` | `curl` the web page |
 | `make url` | `mise run url` | Print the web page's address |
 | `make ssh` | `mise run ssh` | SSH into the VM |
-| `make status` | `mise run status` | Report running, stopped or not created, and whether vpnkit, DataKit and the port forward are running |
-| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, vpnkit and DataKit |
+| `make status` | `mise run status` | Report running, stopped or not created, and whether VPNKit, DataKit and the port forward are running |
+| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, VPNKit and DataKit |
 | `make reload` | `mise run reload` | `make halt`, then `make up` |
 | `make destroy` | `mise run destroy` | Stop everything and delete `.vm/`, **including the database**, keeping the downloaded files and the builds |
 | `make purge` | `mise run purge` | Delete the downloaded files and the builds |
@@ -149,7 +149,7 @@ same value to every later `make` command.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit and vpnkit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
+| Get HyperKit and VPNKit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
 | Get DataKit | The same, after `compile/mise.toml` sets up an OCaml 4.07.1 compiler and DataKit's libraries with `opam` |
 | Get the image, kernel and initrd | `mise run download`: `curl`, then check them against Ubuntu's `SHA256SUMS` |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
@@ -163,7 +163,7 @@ same value to every later `make` command.
 | Install CFEngine | In the guest: `curl` the pinned `cfengine-community` package, check its SHA-256, `apt-get install` it, set up the apt package module and disable the `cfengine3` service |
 | Mount the database | Over SSH: install the systemd mount unit from `../../provision/cfengine/bundles/datakit_mount/files/` and start it |
 | Configure | In the guest: copy the policy from the mount, check it with `cf-promises`, `rsync` it to `/var/cfengine/inputs`, then `cf-agent` |
-| Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
+| Track the VM state | PID files for HyperKit, VPNKit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
 ## Changing the configuration
@@ -350,7 +350,7 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 
 ## Tested
 
-On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, VPNKit and DataKit at the
 pinned commits, CFEngine Community 3.27.3, `qemu-img` 11.0.1, as a normal user. The three
 programs and the Ubuntu files were copied from an earlier build on the same Mac, so this
 project's own compile and download weren't run:

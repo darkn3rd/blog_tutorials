@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# doctor - check that this Mac can run the HyperKit, vpnkit and CFEngine tutorial
+# doctor - check that this Mac can run the HyperKit, VPNKit and CFEngine tutorial
 #
 #   scripts/doctor    # or: make doctor, mise run doctor
 #
@@ -15,7 +15,7 @@ source "$DIR/../../compile/lib/doctor.sh"
 
 HTTP_PORT=${HTTP_PORT:-8080}
 
-printf 'Checking this Mac for the HyperKit, vpnkit and CFEngine tutorial\n'
+printf 'Checking this Mac for the HyperKit, VPNKit and CFEngine tutorial\n'
 if check_platform; then
   # CFEngine runs in the guest, so the Mac needs no provisioning tool
   check_base_tools
