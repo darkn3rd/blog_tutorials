@@ -1,0 +1,8 @@
+{
+  "name": "web",
+  "description": "What the VM, which is the only node, gets",
+  "run_list": [
+    "recipe[apt_update]",
+    "recipe[hello_web]"
+  ]
+}

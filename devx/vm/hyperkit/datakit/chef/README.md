@@ -13,13 +13,23 @@ Nothing on your Mac runs as root. Three programs work together:
   server, so `ssh` can get in.
 
 Chef runs inside the guest, in **chef zero** (local) mode: there is no Chef server, and your
-Mac needs no Chef. `make bootstrap` installs Cinc in the guest. The cookbooks reach it through
-DataKit: you commit them on your Mac, and `cinc-client` reads them from the mount, so nothing
-is copied over SSH. The web server serves its page from DataKit too.
+Mac needs no Chef. `make bootstrap` installs Cinc in the guest and mounts DataKit, which is the
+**code share**. It carries `client.rb`, the cookbooks and the roles, and Chef installs
+everything from them, the web page included. nginx serves `/var/www/example` on the guest's own
+disk, never the share.
+
+This is a small version of running Chef without a server, with the code on a file share:
+
+| In a data center | Here |
+| --- | --- |
+| A file server, such as NFS, holding the code | DataKit |
+| `git pull` on the file server | `make publish` |
+| A node mounting the share | `/mnt/db` in the VM |
+| The node applying the code | `cinc-client`, run by `make provision` |
 
 **DataKit is not a shared folder.** The guest doesn't see a folder from your Mac. It sees the
-commits on a Git repository's branches, so a change to a cookbook reaches the guest only once
-`make publish` or `make provision` has committed it.
+commits on a Git repository's `master` branch, so a change reaches the guest only once
+`make publish` or `make provision` has committed it. It takes effect when Chef applies it.
 
 All three projects are old: DataKit's upstream is archived, with its last commit in July 2019,
 and HyperKit's last commit was in February 2022. Read [Things to know](#things-to-know) before
@@ -62,10 +72,12 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, publishes, starts and stops everything, installs Cinc and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `cookbooks/hello_web/` | The Chef cookbook: its recipe, the web server config and the systemd unit that mounts DataKit |
+| `roles/web.json` | What the VM gets: the run list, `apt_update`, `datakit_mount`, then `hello_web` |
+| `cookbooks/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `cookbooks/datakit_mount/` | The systemd unit that mounts DataKit, and the recipe that manages it |
+| `cookbooks/hello_web/` | nginx: its recipe, the web page and a template for the web server config |
 | `client.rb` | Cinc's settings for chef zero |
 | `scripts/install-cinc.sh` | Installs Cinc in the guest; `make bootstrap` runs it there |
-| `site/index.html` | The web page, which `make publish` commits to DataKit |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
@@ -78,13 +90,15 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 | --- | --- |
 | Internet access, for `apt` and Cinc | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
-| The web page | The `master` branch, at `/mnt/db/branch/master/ro` |
-| The cookbooks and `client.rb` | The `chef` branch, at `/mnt/db/branch/chef/ro` |
+| The Chef code, web page included | The `master` branch, at `/mnt/db/branch/master/ro` |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
 | The web page on `localhost` | `ssh -L` forwards `localhost:8080` to port 80 in the guest, through the same socket. |
 
 DataKit listens only on its socket in `.vm/`, not on a network port, and the guest has no
 address on your network.
+
+nginx doesn't read the share. Chef copies the page from the cookbook into `/var/www/example`,
+the `docroot` attribute of `hello_web`, which also sets nginx's `root`.
 
 ## Usage
 
@@ -98,7 +112,7 @@ address on your network.
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without Chef |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
-| `make publish` | `mise run publish` | Commit `site/index.html`, `client.rb` and `cookbooks/` to DataKit's database |
+| `make publish` | `mise run publish` | Commit `client.rb`, `cookbooks/` and `roles/` to DataKit's database |
 | `make bootstrap` | `mise run bootstrap` | Install Cinc in the guest, if it isn't there, and mount the database |
 | `make provision` | `mise run provision` | `make publish bootstrap`, then `cinc-client` in the guest |
 | `make verify` | `mise run verify` | `curl` the web page |
@@ -145,56 +159,70 @@ same value to every later `make` command.
 | Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the network card, the vsock and 9P devices and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
-| Publish | `git` commits `site/index.html` to `master`, and `client.rb` and `cookbooks/` to `chef` |
+| Publish | `git` commits `client.rb`, `cookbooks/` and `roles/` to `master` |
 | Install Cinc | In the guest: `curl` the pinned package, check its SHA-256, then `apt-get install` it |
-| Mount the database | Over SSH: install the systemd mount unit from the cookbook and start it |
-| Configure | `sudo cinc-client --local-mode` in the guest, with its settings and cookbooks on the mount |
+| Mount the database | Over SSH: install the systemd mount unit from `datakit_mount` and start it |
+| Configure | `sudo cinc-client --local-mode` in the guest, with the `web` role, its settings and cookbooks on the mount |
 | Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
 ## Changing the configuration
 
-To change the web page, edit `site/index.html` and publish it. The page changes without
-running Chef, and this works while the VM is off too:
-
-```bash
-make publish
-```
-
-To change the configuration, edit the cookbook and run:
+Edit the web page, in `cookbooks/hello_web/files/default/index.html`, or anything else in
+`cookbooks/` or `roles/`, then run:
 
 ```bash
 make provision
 ```
 
-It commits the cookbook, and Chef applies it. Run it again without changes and nothing is
-published, Chef reports `0/11 resources updated`, and nginx isn't reloaded.
+It publishes the change to the share, and Chef applies it. Run it again without changes and
+nothing is published, Chef reports `0/13 resources updated`, and nginx isn't reloaded. When
+apt's package lists are over a day old, it also refreshes them.
 
-You can read the history of what was published:
+The two steps are separate, so you can watch a change being managed:
+
+1. `make publish` puts the change on the share. The web page stays as it was, and this works
+   while the VM is off too.
+2. `make provision` has Chef apply it, and the web page changes.
+
+Chef also corrects drift: if a file it manages is edited in the guest, the next
+`make provision` puts it back.
+
+To roll back, restore the old version of the file and run `make provision` again. The history
+of what was published is in the share:
 
 ```bash
-git -C .vm/db log --oneline chef
+git -C .vm/db log --oneline master
 ```
+
+The page is served from the `docroot` attribute of `hello_web`, `/var/www/example` by
+default, which also sets nginx's `root`. Change it in
+`cookbooks/hello_web/attributes/default.rb`. Chef leaves the old folder in place.
 
 The version of Cinc is set by `CINC_VERSION`, `CINC_URL` and `CINC_SHA256` in the Makefile.
 Change all three together.
 
 ## Things to know
 
-- **The guest can read both branches.** DataKit asks for no password, and root in the guest can
-  rewrite the database, including the cookbooks Chef runs. Don't put secrets in the cookbooks.
-- **Everything on `master` is on the web server.** The cookbooks are on a separate branch to
-  keep them off it.
-- **`make publish` replaces the `chef` branch's contents** with your `client.rb` and
-  `cookbooks/`. Commits made to that branch elsewhere stay in its history, not in its files.
-- **The cookbooks mount themselves.** The recipe manages the unit that mounts DataKit, so
-  `make bootstrap` installs the same unit first, or Chef couldn't read the recipe.
+- **Root in the guest can rewrite the share,** and Chef runs what it finds there as root.
+  DataKit asks for no password. Don't put secrets in the code.
+- **`make publish` replaces the `master` branch's contents** with your `client.rb`,
+  `cookbooks/` and `roles/`, whether or not you've committed them to your own repository.
+  Commits made to that branch elsewhere stay in its history, not in its files.
+- **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
+  DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
+  then. This is why nothing in `datakit_mount` restarts it.
+- **The cookbooks mount themselves.** `datakit_mount` manages the unit that mounts DataKit, so
+  `make bootstrap` installs the same unit first, or Chef couldn't read the cookbooks.
 - **If DataKit stops, the VM stops with it.** HyperKit exits as soon as it loses the 9P
   connection, without shutting the guest down. This is why the Makefile starts DataKit before
   HyperKit and stops it after.
 - **DataKit's repository is the `.git` folder inside the path you give it.**
-- **DataKit has no file times.** Every file in the mount is dated 1970. The web server config
-  turns off the headers nginx would otherwise derive from that.
+- **DataKit has no file times.** Every file on the share is dated 1970. The files Chef installs
+  get real dates.
+- **apt's package lists are refreshed at most once a day,** by the `apt_update` cookbook, when
+  apt's last successful update is over a day old. A package source you add yourself isn't
+  fetched until then.
 - **Cinc can't write to the mount,** so `client.rb` sends its cache, ID file and node files to
   `/var/cache/cinc` and `/var/lib/cinc` in the guest. Without `chef_guid_path`, Cinc tries to
   create its ID file beside `client.rb` and fails with `Errno::E526`, which is how DataKit's
@@ -233,9 +261,9 @@ grep -a 'virtio-9p' .vm/console.log
 If it did, DataKit stopped first; its log is `.vm/datakit.log`. Run `make up`. The log is
 overwritten on each start, so copy it first.
 
-### Chef can't find `client.rb` or the cookbook
+### Chef can't find `client.rb` or a cookbook
 
-The guest can't see the `chef` branch. Publish and mount it again, then look from the guest:
+The guest can't see the published code. Publish and mount it again, then look from the guest:
 
 ```bash
 make publish bootstrap
@@ -248,8 +276,11 @@ make ssh
 and in the guest:
 
 ```bash
-ls /mnt/db/branch/chef/ro
+ls /mnt/db/branch/master/ro
 ```
+
+If mounting fails with `Function not implemented`, the database was unmounted while the VM
+was running. Run `make reload`.
 
 ### Chef fails
 
@@ -271,26 +302,35 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
 pinned commits, Cinc Client 19.4.46, `qemu-img` 11.0.1, as a normal user:
 
-- Compiling all three from nothing with `make compile`, which took 27 minutes while another
-  OCaml build was running on the same Mac
-- `make bootstrap` on a new VM (25 seconds), and a second time, which found Cinc installed
-- `make provision` (33 seconds) with `client.rb` and the cookbook read from the DataKit mount,
+- `make doctor`, `mise run doctor` and `make up` on a new VM
+- `make bootstrap` (24 seconds), and a second time, which found Cinc installed
+- `make provision` (24 seconds), which published the code and installed nginx and the page,
   `make verify` returning `200 OK`, and a second `make provision`, which published nothing and
-  reported `0/11 resources updated`
+  reported `0/13 resources updated`
+- `/var/www/example` being an ordinary folder on the guest's disk, nginx's `root` pointing at
+  it, and the page having a current `Last-Modified` date
+- `make provision` with apt's last update made to look two days old, which refreshed the
+  lists, and once more, which didn't
+- `make publish` of an edited page, which reached the share and left the web page alone until
+  `make provision`; then restoring the file, which `make provision` applied
+- A line added to the page by hand in the guest, which `make provision` removed
+- Changing the config template and adding a file, which `make provision` published and
+  applied, then undoing both, which also removed the added file from the share
+- A failing resource, which made `make provision` fail, then succeed once fixed
+- Adding `ro` to the mount unit's options: after `make provision` the share was still mounted
+  `rw`, and after `make reload` it was `ro`
 - An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
   it active
-- The web server answering `404` for `client.rb` and the recipe
-- `make publish` alone changing the page
-- Changing a cookbook file and adding one, which `make provision` applied despite DataKit's
-  1970 file dates, then undoing both, which also removed the added file from the mount
-- A broken recipe, which made `make provision` fail, then succeed once fixed
-- `make halt`, publishing a cookbook change while the VM was off, `make up`, with the guest
-  seeing the change, `make provision` and `make reload`
-- `make doctor` with the VM running, `mise run doctor`, `mise run provision`,
-  `mise run versions` and `make destroy`
+- `make halt`, publishing a change while the VM was off, `make up`, where the web page was
+  unchanged, then `make provision`, which applied it, and `make reload`
+- `make doctor` with the VM running, `git fsck` on the database, which reported nothing, and
+  `make destroy`
+
+An earlier version of this project also compiled all three programs from nothing with
+`make compile`, which took 27 minutes while another OCaml build was running on the same Mac.
 
 Not tested: `make purge`; `mise run deps` and `mise run setup`; the `halt` fallback that kills
-HyperKit; killing DataKit; pushing to the `chef` branch from a clone; large cookbooks, or ones
-with many files; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another
-`CINC_VERSION`; a run longer than a few minutes; any VPN software on the Mac; and any Mac other
-than the one above. The timings are from single runs.
+HyperKit; killing DataKit; pushing to the `master` branch from a clone; another `docroot` in
+this folder; large cookbooks, or ones with many files; `HTTP_PORT`, `CPUS`, `MEMORY` or
+`DISK_SIZE` overrides; another `CINC_VERSION`; a run longer than a few minutes; any VPN
+software on the Mac; and any Mac other than the one above. The timings are from single runs.

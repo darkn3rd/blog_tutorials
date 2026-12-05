@@ -1,33 +1,26 @@
-# nginx, serving the web page from DataKit's database.
+# nginx, serving one web page.
 
-apt_update 'Update the apt cache hourly' do
-  frequency 3_600
-  action :periodic
-end
+docroot = node['hello_web']['docroot']
 
 package 'nginx' do
   options '-o DPkg::Lock::Timeout=120'
 end
 
-# make bootstrap installs this unit too, because the cookbooks arrive through the mount
-cookbook_file '/etc/systemd/system/mnt-db.mount' do
-  source 'mnt-db.mount'
+directory docroot do
+  mode '0755'
+  recursive true
+end
+
+cookbook_file "#{docroot}/index.html" do
+  source 'index.html'
   mode '0644'
-  notifies :run, 'execute[systemctl daemon-reload]', :immediately
+  notifies :reload, 'service[nginx]'
 end
 
-execute 'systemctl daemon-reload' do
-  action :nothing
-end
-
-# the database, now and on every boot
-service 'mnt-db.mount' do
-  action %i(enable start)
-end
-
-cookbook_file '/etc/nginx/sites-available/example' do
-  source 'nginx.conf'
+template '/etc/nginx/sites-available/example' do
+  source 'nginx.conf.erb'
   mode '0644'
+  variables docroot: docroot
   notifies :reload, 'service[nginx]'
 end
 

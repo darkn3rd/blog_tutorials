@@ -56,7 +56,9 @@ into your home folder.
 | --- | --- |
 | `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything, installs Cinc and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `cookbooks/hello_web/` | The Chef cookbook: its recipe, the web page and the web server config |
+| `roles/web.json` | What the VM gets: the run list, `apt_update` then `hello_web` |
+| `cookbooks/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `cookbooks/hello_web/` | nginx: its recipe, the web page and a template for the web server config |
 | `client.rb` | Cinc's settings for chef zero |
 | `scripts/install-cinc.sh` | Installs Cinc in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
@@ -135,7 +137,7 @@ same value to every later `make` command.
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
 | Install Cinc | In the guest: `curl` the pinned package, check its SHA-256, then `apt-get install` it |
-| Configure | `rsync`, then `sudo cinc-client --local-mode` in the guest |
+| Configure | `rsync`, then `sudo cinc-client --local-mode` in the guest, with the `web` role |
 | Track the VM state | PID files for HyperKit, vpnkit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running |
 
@@ -150,7 +152,11 @@ make provision
 `rsync` copies the change into the guest, and Chef writes the new page. Because the file
 changed, the resource notifies `service[nginx]`, which reloads the web server. Run
 `make provision` again without changes and Chef reports `0/9 resources updated`, and nginx
-isn't reloaded.
+isn't reloaded. When apt's package lists are over a day old, it also refreshes them.
+
+The page is served from the `docroot` attribute of `hello_web`, `/var/www/example` by
+default, which also sets nginx's `root`. Change it in
+`cookbooks/hello_web/attributes/default.rb`. Chef leaves the old folder in place.
 
 The version of Cinc is set by `CINC_VERSION`, `CINC_URL` and `CINC_SHA256` in the Makefile.
 Change all three together.
@@ -160,8 +166,11 @@ Change all three together.
 - **Nothing on your Mac runs as root.** HyperKit needs the `com.apple.security.hypervisor`
   entitlement to use the Hypervisor framework, and its own build signs it with that. Inside the
   guest, Cinc does run as root, with `sudo`.
-- **`make sync` removes files in the guest's `cookbooks/` that you've removed here.** Don't
-  keep your own files there.
+- **`make sync` removes files in the guest's `cookbooks/` and `roles/` that you've removed
+  here.** Don't keep your own files there.
+- **apt's package lists are refreshed at most once a day,** by the `apt_update` cookbook, when
+  apt's last successful update is over a day old. A package source you add yourself isn't
+  fetched until then.
 - **vpnkit can't forward a host port to the guest by itself,** so the web page reaches your Mac
   through an `ssh -L` tunnel.
 - **SSH over vsock relies on Ubuntu's systemd,** which listens on a vsock port on its own.
@@ -240,19 +249,27 @@ Stop it, or use another port: `make up HTTP_PORT=8081`.
 On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit and vpnkit at the pinned
 commits, Cinc Client 19.4.46, `qemu-img` 11.0.1, as a normal user:
 
-- `mise run doctor`, then `make up` with nothing built or downloaded, which took 16 minutes
-  while another OCaml build was running on the same Mac
-- `make bootstrap` on a new VM (23 seconds), and a second time, which found Cinc installed
-- `make provision` (33 seconds), `make verify` returning `200 OK`, and a second
+- `make doctor`, `mise run doctor` and `make up` on a new VM
+- `make bootstrap` (23 seconds), and a second time, which found Cinc installed
+- `make provision` (23 seconds), `make verify` returning `200 OK`, and a second
   `make provision`, which reported `0/9 resources updated`
+- `make provision` with apt's last update made to look two days old, which refreshed the
+  lists, and once more, which didn't
+- `make sync` of an edited page, which left the web page alone until `make provision`; then
+  restoring the file, which `make provision` applied
+- A line added to the page by hand in the guest, which `make provision` removed
+- Changing the config template and adding a file, which `make provision` applied, then undoing
+  both, which also removed the added file from the guest, with `rsync` 3.5.2
+- Another `docroot`, applied from a copy of the cookbooks in the guest: nginx's `root` and the
+  page followed it
+- A failing resource, which made `make provision` fail, then succeed once fixed
 - An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
   it active
-- Editing the page, which `make provision` applied and reloaded nginx for
-- Removing a file from the cookbook, which `make sync` also removed from the guest, with
-  macOS's own `rsync`; copying was also tested with Homebrew's
-- A broken recipe, which made `make provision` fail and left `cinc-stacktrace.out`
 - `make halt`, `make up` from a stopped VM, `make reload` and `make destroy`
-- `make doctor` with the VM running, and `mise run provision` and `mise run versions`
+- `make doctor` with the VM running
+
+An earlier version of this project also ran `make up` with nothing built or downloaded, which
+took 16 minutes while another OCaml build was running on the same Mac.
 
 Not tested: `make purge`; `mise run deps` and `mise run setup`; the `halt` fallback that kills
 HyperKit; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another `CINC_VERSION`; a run

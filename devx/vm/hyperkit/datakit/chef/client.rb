@@ -1,6 +1,7 @@
 # Settings for Cinc Client in chef zero mode: it runs a Chef server in memory, from the
-# cookbooks beside this file.
+# cookbooks and roles beside this file.
 cookbook_path File.expand_path('cookbooks', File.dirname(__FILE__))
+role_path File.expand_path('roles', File.dirname(__FILE__))
 # the cookbooks may be read only, so everything Cinc writes goes elsewhere
 node_path '/var/lib/cinc/nodes'
 cache_path '/var/cache/cinc'

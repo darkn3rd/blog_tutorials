@@ -119,11 +119,11 @@ bootstrap:
 
 # Copy client.rb and cookbooks/ into the guest, removing files you've removed here
 sync:
-	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" client.rb cookbooks ubuntu@guest:$(CHEF_DIR)/
+	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" client.rb cookbooks roles ubuntu@guest:$(CHEF_DIR)/
 
 provision: bootstrap sync
 	$(SSH) "sudo cinc-client --local-mode --config $(CHEF_DIR)/client.rb \
-		--runlist 'recipe[hello_web]' --force-formatter --no-color"
+		--runlist 'role[web]' --force-formatter --no-color"
 
 verify:
 	curl --include --fail --max-time 10 http://localhost:$(HTTP_PORT)

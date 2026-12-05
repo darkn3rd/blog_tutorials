@@ -12,7 +12,7 @@ gives it a [DataKit](https://github.com/moby/datakit) database.
 | [`vpnkit/chef`](vpnkit/chef) | vpnkit, with SSH through a Unix socket; cookbooks copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
 | [`datakit/ansible`](datakit/ansible) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
-| [`datakit/chef`](datakit/chef) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P, which also delivers the cookbooks | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/chef`](datakit/chef) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the cookbooks and roles | No | <http://localhost:8080>, through an SSH tunnel |
 
 Each folder has its own Makefile and README. Run `make` from inside it.
 

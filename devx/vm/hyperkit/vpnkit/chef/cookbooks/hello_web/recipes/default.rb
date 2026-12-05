@@ -2,11 +2,6 @@
 
 docroot = node['hello_web']['docroot']
 
-apt_update 'Update the apt cache hourly' do
-  frequency 3_600
-  action :periodic
-end
-
 package 'nginx' do
   options '-o DPkg::Lock::Timeout=120'
 end
@@ -22,9 +17,10 @@ cookbook_file "#{docroot}/index.html" do
   notifies :reload, 'service[nginx]'
 end
 
-cookbook_file '/etc/nginx/sites-available/example' do
-  source 'nginx.conf'
+template '/etc/nginx/sites-available/example' do
+  source 'nginx.conf.erb'
   mode '0644'
+  variables docroot: docroot
   notifies :reload, 'service[nginx]'
 end
 
