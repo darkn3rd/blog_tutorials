@@ -182,7 +182,7 @@ destroy:
 	@$(call stop,$(DATAKIT_PID))
 	rm -rf $(VM_DIR)
 
-# HyperKit isn't in Homebrew, so build it. ../../compile/Makefile pins the commit; override it
+# HyperKit isn't in Homebrew, so build it. ../../compile/mise.toml pins the commit; override it
 # with HYPERKIT_REF=... on the make command line.
 $(HYPERKIT):
 	$(MAKE) --no-print-directory -C ../../compile hyperkit OUT_DIR=$(CURDIR)/build

@@ -62,16 +62,19 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, starts and stops everything, runs the playbook |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common`, `datakit_mount`, then `hello_web` |
-| `roles/common/` | What every host gets first: apt's package lists, refreshed before any package is installed |
-| `roles/datakit_mount/` | The systemd unit that mounts DataKit at `/mnt/db`, and the tasks that manage it |
-| `roles/hello_web/` | nginx: its tasks, handler, default `docroot`, the web page and a template for the web server config |
+| `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common_base`, `datakit_mount`, then `hello_web`, and the web page's title |
+| `../../provision/ansible/roles/common_base/` | What every host gets first: apt's package lists, refreshed before any package is installed |
+| `../../provision/ansible/roles/datakit_mount/` | The systemd unit that mounts DataKit at `/mnt/db`, and the tasks that manage it |
+| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, and templates for the web page and web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
-| `ansible.cfg` | Ansible settings |
+| `ansible.cfg` | Ansible settings, including where the shared roles are |
 | `share/hello.txt` | A sample file, which `make publish` commits to DataKit |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
+
+`compile/` and `provision/` are outside this folder, so keep them with it if you copy it
+elsewhere.
 
 The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
@@ -134,8 +137,13 @@ same value to every later `make` command. Only the defaults were tested.
 
 ## Changing the configuration
 
-Edit the web page, in `roles/hello_web/files/index.html`, or anything else in `roles/`. On a VM
-that has been provisioned, you can first see what would change, without changing it:
+The roles are in `../../provision/ansible/roles/`, which the HyperKit tutorials share, so a
+change there applies to all of them. What is particular to this tutorial is in
+`playbook.yaml`.
+
+Edit the web page, in `../../provision/ansible/roles/hello_web/templates/index.html.j2`, or
+anything else in the roles. On a VM that has been provisioned, you can first see what would
+change, without changing it:
 
 ```bash
 ansible-playbook playbook.yaml --check --diff
@@ -147,15 +155,33 @@ Then apply it:
 make provision
 ```
 
-Run it again without changes and Ansible reports `changed=0`. When apt's package lists are
-over a day old, refreshing them counts as one change.
+Ansible writes the new page into the VM. Because the file changed, the task notifies the
+`Reload nginx` handler, which reloads the web server. Run `make provision` again without
+changes and Ansible reports `changed=0`, and the handler doesn't run. When apt's package lists
+are over a day old, refreshing them counts as one change.
 
 Ansible also corrects drift: if a file it manages is edited in the guest, the next
 `make provision` puts it back. To roll back, restore the old version of the file and run
 `make provision` again.
 
-The page is served from `hello_web_docroot`, `/var/www/example` by default, which also sets
-nginx's `root`.
+`hello_web` runs `nginx -t` on every `make provision`. If nginx rejects its config, the run
+fails, and keeps failing until the config is fixed. Meanwhile nginx keeps running with the old
+config, but it can't restart while the bad file is on disk. `--check` skips this test.
+
+Two variables set what the page says and where it goes:
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `hello_web_title` | `HyperKit`, which `playbook.yaml` sets to `HyperKit, vpnkit and DataKit` | The page's title and heading |
+| `hello_web_docroot` | `/var/www/example` | The folder the page is served from, and nginx's `root` |
+
+Override the folder in `playbook.yaml`, the inventory or on the command line:
+
+```bash
+ansible-playbook playbook.yaml -e hello_web_docroot=/var/www/other
+```
+
+The old folder stays in place.
 
 ## Using the database
 
@@ -250,7 +276,7 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 - **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
   DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
   then. This is why nothing in `datakit_mount` restarts it.
-- **apt's package lists are refreshed at most once a day,** by the `common` role, when
+- **apt's package lists are refreshed at most once a day,** by the `common_base` role, when
   apt's last successful update is over a day old. A package source you add yourself isn't
   fetched until then.
 - **Anything in the guest can read the database, and root in the guest can rewrite it.**
@@ -360,43 +386,55 @@ On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and 
 pinned commits, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user. The three programs and
 the Ubuntu files were copied from an earlier build on the same Mac:
 
-- `make doctor`, `mise run doctor` and `make up` on a new VM
-- `make provision` (35 seconds), which mounted the database and installed nginx and the page,
-  `make verify` returning `200 OK`, and a second `make provision`, which reported `changed=0`
+- `make doctor` and `make up` on a new VM
+- `make provision` (40 seconds, which also mounted the database), `make verify` returning
+  `200 OK`, and a second `make provision`, which reported `changed=0`
 - `make provision` with apt's last update made to look two days old, which reported
   `changed=1`, and once more, which reported `changed=0`
-- An edited page, which `ansible-playbook --check --diff` showed and didn't apply, then
-  `make provision`, which applied it; then restoring the file
+- An edit to the web page template, which stayed off the web server until `make provision`;
+  `ansible-playbook --check --diff`, which showed the change and applied nothing; then
+  restoring the file
 - A line added to the page by hand in the guest, which `make provision` removed
-- Changing the config template, which `make provision` applied and reloaded nginx for
-- A failing task, which made `make provision` fail, then succeed once fixed
-- The database walkthrough: `make publish`, reading the file in the guest, publishing an edit,
-  the commit-from-the-guest commands and a push from a clone; `make publish` kept the other
-  files, `git fsck` reported nothing, and the web server didn't serve the files
-- Adding `ro` to the mount unit's options: after `make provision` the database was still
-  mounted `rw`, and after `make reload` it was `ro`
+- A change to the web server config template, which `make provision` applied and reloaded
+  nginx for
+- Another `hello_web_docroot` on the command line, which nginx's `root` and the page followed,
+  and another `hello_web_title`
+- A config that nginx rejects, which made `make provision` fail while the page stayed served,
+  then succeed once fixed
+- `make halt`, `make up` from a stopped VM and `make reload`, with the page served
+- The database mount, active and enabled; `make publish`, reading the file in the guest,
+  publishing an edit and reading it again; and the mount back after `make reload`
 - An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
   it active
-- `make halt`, publishing while the VM was off, `make up`, with the page served and the
-  database mounted before any `make provision`
 - `make doctor` with the VM running, and `make destroy`
 
-An earlier version of this project, without roles and serving its page from DataKit, was also
-tested:
+The `nginx -t` check was added to `hello_web` after these runs, and has not been run in this
+tutorial.
 
+Earlier versions of this project were also tested:
+
+- `mise run doctor`
+- The database walkthrough: the commit-from-the-guest commands and a push from a clone;
+  `make publish` kept the other files, `git fsck` reported nothing, and the web server didn't
+  serve the files
+- Adding `ro` to the mount unit's options: after `make provision` the database was still
+  mounted `rw`, and after `make reload` it was `ro`
+- Publishing while the VM was off, then `make up`, with the database mounted before any
+  `make provision`
 - Compiling all three from nothing into `build/`: HyperKit in 20 seconds, vpnkit in 8 minutes
   and DataKit in 14 minutes; and DataKit alone with `make -C ../../compile datakit`
 - Starting with no `images/` or `build/`, through to `make purge`
 - Powering off from inside the guest, then `make up` and `make halt`
 - Killing DataKit, which stopped the VM, then `make up`
-- `mise run deps` (nothing was missing), `mise run versions`, and a command piped to `make ssh`
+- `mise run deps` (nothing was missing), `mise run versions`, and a command piped to
+  `make ssh`
 - DataKit holding no network socket, and the VM staying up for 13 minutes while the Mac was
   busy compiling
 - A newer image no longer overwriting an existing disk, with a small stand-in image only
 
-Not tested: booting an existing disk with a newer kernel than it was made with; `mise run deps`
-installing anything; `mise run setup`; the `halt` fallback that kills HyperKit; resuming a
-failed build; opam with its build sandbox on; `HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE`
-overrides; another `docroot`; two writers committing at the same moment, or merges; large files
-or many files through the mount; a run longer than about a quarter of an hour; any VPN software
-on the Mac; and any Mac other than the one above. The timings are from single runs.
+Not tested: booting an existing disk with a newer kernel than it was made with;
+`mise run deps` installing anything; `mise run setup`; the `halt` fallback that kills
+HyperKit; resuming a failed build; opam with its build sandbox on; `HTTP_PORT`, `CPUS`,
+`MEMORY` or `DISK_SIZE` overrides; two writers committing at the same moment, or merges; large
+files or many files through the mount; a run longer than about a quarter of an hour; any VPN
+software on the Mac; and any Mac other than the one above. The timings are from single runs.

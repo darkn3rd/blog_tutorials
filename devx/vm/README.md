@@ -113,7 +113,8 @@ cost is a build of vpnkit from source, which takes about 9 minutes. Its README h
 and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
 filesystem; Ansible doesn't depend on it, and installs the web page over SSH.
-[`hyperkit/README.md`](hyperkit/README.md) compares the four.
+The four share one set of Ansible roles, in `hyperkit/provision`.
+[`hyperkit/README.md`](hyperkit/README.md) compares them.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
 details.

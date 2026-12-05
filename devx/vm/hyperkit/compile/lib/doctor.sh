@@ -245,6 +245,8 @@ check_project() {
   fi
 }
 
+# check_tutorial_project DIR [FILE...]: the files every HyperKit Ansible tutorial needs, the
+# shared roles included, plus any FILEs of its own. Paths are relative to DIR.
 check_tutorial_project() {
   local -r DIR=$1 ROLES=../../provision/ansible/roles
   shift
