@@ -17,7 +17,8 @@ differ in how the VM gets its network, and `datakit` also gives it a
 | [`datakit/chef`](datakit/chef) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P, which also delivers the cookbooks | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/puppet`](datakit/puppet) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
 
-Each folder has its own Makefile and README. Run `make` from inside it.
+Each folder has its own Makefile and README. Run `make` from inside it. [`vpnkit/`](vpnkit) and
+[`datakit/`](datakit) have a short README of their own about those pieces.
 
 ## Who does what
 
@@ -30,11 +31,23 @@ Each folder has its own Makefile and README. Run `make` from inside it.
 The Makefiles run the mise tasks themselves when something is missing, so mise is required.
 `compile/` and each tutorial have all three.
 
+## Configuring
+
+The tutorials share one set of Ansible roles, in
+[`provision/ansible/roles`](provision/ansible/roles). Each tutorial's `playbook.yaml` says which
+roles its VM gets, and its `ansible.cfg` where to find them.
+
+| Role | Does | Used by |
+| --- | --- | --- |
+| `common_base` | Refreshes apt's package lists when they're over a day old | All four |
+| `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
+| `hello_web` | Installs nginx and the web page, and checks the nginx config on every run | All four |
+
 ## Compiling
 
 HyperKit, vpnkit and DataKit aren't in Homebrew, so [`compile/`](compile) builds them from a
 pinned commit. It also downloads gvproxy, which is published as a binary. The tutorials run it for
-you, so keep `compile/` with them if you copy one elsewhere.
+you, so keep `compile/` and `provision/` with them if you copy one elsewhere.
 
 | Target | Compiles | Used by |
 | --- | --- | --- |

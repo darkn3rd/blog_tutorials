@@ -107,7 +107,7 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `hyperkit/vpnkit/chef` | Chef zero in the guest, with the cookbooks copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/vpnkit/puppet` | `puppet apply` in the guest, with the manifests copied by `rsync` | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/gvproxy/ansible` | `ansible-playbook` from the host | <http://localhost:8080> |
-| `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
+| `hyperkit/datakit/ansible` | `ansible-playbook` from the host, through a Unix socket | <http://localhost:8080>, through an SSH tunnel |
 | `hyperkit/datakit/chef` | Chef zero in the guest, with the cookbooks read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel; its content is a Git commit |
 | `hyperkit/datakit/puppet` | `puppet apply` in the guest, with the manifests read from the DataKit mount | <http://localhost:8080>, through an SSH tunnel |
 | `libvirt/ansible` | `ansible-playbook` from the Linux host | The VM's own address, from `make url` |
@@ -126,12 +126,13 @@ cost is a build of vpnkit from source, which takes about 9 minutes. Its README h
 `hyperkit/gvproxy/ansible` also avoids `sudo`, with gvproxy, which is downloaded instead of built
 and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
-filesystem; its web page changes with a commit instead of a playbook run.
-`hyperkit/vpnkit/chef` and `hyperkit/datakit/chef` do the same with Chef, and
-`hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` with Puppet. Both run inside the VM, so
-the Mac needs neither them nor Ansible. In
-`hyperkit/datakit/puppet` the mount carries only the Puppet code, and Puppet installs the web
-page. [`hyperkit/README.md`](hyperkit/README.md)
+filesystem; Ansible doesn't depend on it, and installs the web page over SSH.
+`hyperkit/vpnkit/chef` and `hyperkit/datakit/chef` set up the vpnkit and DataKit VMs with Chef,
+and `hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` with Puppet. Both run inside the VM,
+so the Mac needs neither them nor Ansible. In `hyperkit/datakit/chef` the web page changes with
+a commit. In `hyperkit/datakit/puppet` the mount carries only the Puppet code, and Puppet
+installs the web page. The four Ansible tutorials share one set of roles, and the Puppet ones a
+set of modules, both in `hyperkit/provision`. [`hyperkit/README.md`](hyperkit/README.md)
 compares them all.
 
 `vagrant/avf/ansible` isn't fully tested: SSH to the VM failed in testing. Its README has the
