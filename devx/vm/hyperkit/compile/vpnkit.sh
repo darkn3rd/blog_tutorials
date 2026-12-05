@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build vpnkit from source into OUTDIR/vpnkit. vpnkit isn't in Homebrew
+# Build VPNKit from source into OUTDIR/vpnkit. VPNKit isn't in Homebrew
 # and publishes no binaries. It is written in OCaml, so this installs a
 # compiler and libraries into OUTDIR/opam, not your home folder, which
 # takes several minutes the first time.

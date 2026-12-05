@@ -23,11 +23,11 @@ with [OpenVox](https://voxpupuli.org/openvox/); other configuration tools go in 
 | [`xhyve/gvproxy/ansible`](xhyve/gvproxy/ansible) | A patched xhyve with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
 | [`virtualbox/ansible`](virtualbox/ansible) | VirtualBox, with `VBoxManage` from a Makefile | VirtualBox | Ansible |
 | [`hyperkit/base/ansible`](hyperkit/base/ansible) | HyperKit, from a Makefile, **on Intel Macs** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with vpnkit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/vpnkit/ansible`](hyperkit/vpnkit/ansible) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/vpnkit/puppet`](hyperkit/vpnkit/puppet) | HyperKit with VPNKit for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`hyperkit/gvproxy/ansible`](hyperkit/gvproxy/ansible) | HyperKit with gvproxy for the network, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
-| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with vpnkit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
+| [`hyperkit/datakit/ansible`](hyperkit/datakit/ansible) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Ansible |
+| [`hyperkit/datakit/puppet`](hyperkit/datakit/puppet) | HyperKit with VPNKit for the network and a DataKit database mounted in the VM, from a Makefile, **on Intel Macs, without root** | Apple's Hypervisor framework | Puppet (OpenVox) |
 | [`libvirt/ansible`](libvirt/ansible) | libvirt, with `virsh` from a Makefile, **on Linux** | QEMU with KVM | Ansible |
 | [`vagrant/virtualbox/ansible`](vagrant/virtualbox/ansible) | Vagrant | VirtualBox, Vagrant's default provider | Ansible |
 | [`vagrant/qemu/ansible`](vagrant/qemu/ansible) | Vagrant with the vagrant-qemu plugin | QEMU | Ansible |
@@ -114,13 +114,13 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 instead of a `localhost` port. Its README has the details.
 
 `hyperkit/vpnkit/ansible` is also for Intel Macs only, and runs everything as your own user.
-vpnkit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
-cost is a build of vpnkit from source, which takes about 9 minutes. Its README has the details.
+VPNKit gives the VM its network and a socket reaches its SSH server, so there's no `sudo`. The
+cost is a build of VPNKit from source, which takes about 9 minutes. Its README has the details.
 `hyperkit/gvproxy/ansible` also avoids `sudo`, with gvproxy, which is downloaded instead of built
 and forwards the `localhost` ports itself. `hyperkit/datakit/ansible` adds
 [DataKit](https://github.com/moby/datakit), a Git repository on the Mac that the VM mounts as a
 filesystem; Ansible doesn't depend on it, and installs the web page over SSH.
-`hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` set up the vpnkit and DataKit VMs with
+`hyperkit/vpnkit/puppet` and `hyperkit/datakit/puppet` set up the VPNKit and DataKit VMs with
 Puppet. It runs inside the VM, so the Mac needs neither Puppet nor Ansible. In
 `hyperkit/datakit/puppet` the mount carries only the Puppet code, and Puppet installs the web
 page. The four Ansible tutorials share one set of roles, and the Puppet ones a set of modules,

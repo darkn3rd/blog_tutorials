@@ -1,11 +1,11 @@
-# HyperKit, vpnkit, DataKit and Ansible on Intel Macs, without root
+# HyperKit, VPNKit, DataKit and Ansible on Intel Macs, without root
 
 This project runs an Ubuntu 26.04 virtual machine with
 [HyperKit](https://github.com/moby/hyperkit), a small hypervisor for Intel Macs, and
 configures it with Ansible. Nothing on your Mac runs as root. Three programs work together,
 the same three that Docker for Mac started out with:
 
-- [vpnkit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
+- [VPNKit](https://github.com/moby/vpnkit) gives the guest its network, so it can reach the
   internet to install packages.
 - [DataKit](https://github.com/moby/datakit) serves a Git repository on your Mac as a
   filesystem, using the 9P protocol. HyperKit's `virtio-9p` device connects the guest to it.
@@ -32,7 +32,7 @@ you rely on this.
 - [QEMU](https://www.qemu.org/), only for `qemu-img`, which converts the image to the raw
   format HyperKit reads
 - [Ansible](https://docs.ansible.com/)
-- [opam](https://opam.ocaml.org/) and `pkg-config`, to build vpnkit and DataKit, which are
+- [opam](https://opam.ocaml.org/) and `pkg-config`, to build VPNKit and DataKit, which are
   written in OCaml
 - [mise](https://mise.jdx.dev/), which the Makefiles use to download and set things up
 - About 3.5 GB of free space for the builds and the Ubuntu files, plus the VM's disk as it
@@ -82,7 +82,7 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 
 | What the VM needs | How it gets it |
 | --- | --- |
-| Internet access, for `apt` | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
+| Internet access, for `apt` | The guest's network card connects to VPNKit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
 | The web page on `localhost` | `ssh -L` forwards `localhost:8080` to port 80 in the guest, through the same socket. |
@@ -98,7 +98,7 @@ address on your network.
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
-| `make compile` | `mise run compile` | Compile HyperKit, vpnkit and DataKit, without starting anything |
+| `make compile` | `mise run compile` | Compile HyperKit, VPNKit and DataKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without the playbook |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
@@ -107,14 +107,14 @@ address on your network.
 | `make verify` | `mise run verify` | `curl` the web page |
 | `make url` | `mise run url` | Print the web page's address |
 | `make ssh` | `mise run ssh` | SSH into the VM |
-| `make status` | `mise run status` | Report running, stopped or not created, and whether vpnkit, DataKit and the port forward are running |
-| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, vpnkit and DataKit |
+| `make status` | `mise run status` | Report running, stopped or not created, and whether VPNKit, DataKit and the port forward are running |
+| `make halt` | `mise run halt` | Shut the guest down, stopping HyperKit if it ignores the request for 60s, then stop the port forward, VPNKit and DataKit |
 | `make reload` | `mise run reload` | `make halt`, then `make up` |
 | `make destroy` | `mise run destroy` | Stop everything and delete `.vm/`, **including the database**, keeping the downloaded files and the builds |
 | `make purge` | `mise run purge` | Delete the downloaded files and the builds |
 
 The first `make up` compiles all three programs, which took about 22 minutes on the test Mac:
-under a minute for HyperKit, 8 minutes for vpnkit and 14 for DataKit. `build/` ends up at about
+under a minute for HyperKit, 8 minutes for VPNKit and 14 for DataKit. `build/` ends up at about
 2.3 GB. It also downloads the Ubuntu cloud image, about 820 MB, plus its kernel and initrd,
 about 90 MB, into `images/`. It never asks for a password.
 
@@ -172,7 +172,7 @@ Two variables set what the page says and where it goes:
 
 | Variable | Default | Sets |
 | --- | --- | --- |
-| `hello_web_title` | `HyperKit`, which `playbook.yaml` sets to `HyperKit, vpnkit and DataKit` | The page's title and heading |
+| `hello_web_title` | `HyperKit`, which `playbook.yaml` sets to `HyperKit, VPNKit and DataKit` | The page's title and heading |
 | `hello_web_docroot` | `/var/www/example` | The folder the page is served from, and nginx's `root` |
 
 Override the folder in `playbook.yaml`, the inventory or on the command line:
@@ -245,7 +245,7 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 
 | Job | How |
 | --- | --- |
-| Get HyperKit and vpnkit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
+| Get HyperKit and VPNKit | `compile/mise.toml` clones each at a pinned commit, and `compile/Makefile` builds it |
 | Get DataKit | The same, after `compile/mise.toml` sets up an OCaml 4.07.1 compiler and DataKit's libraries with `opam` |
 | Get the image, kernel and initrd | `mise run download`: `curl`, then check them against Ubuntu's `SHA256SUMS` |
 | Create the disk | `qemu-img` converts the image to raw and grows it to 20 GiB |
@@ -257,7 +257,7 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
 | Publish | `git` commits `share/hello.txt` directly into the database |
 | Configure | `ansible-playbook` on your Mac, over SSH through the vsock socket |
-| Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
+| Track the VM state | PID files for HyperKit, VPNKit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
 ## Things to know
@@ -290,7 +290,7 @@ The commit then shows in `git -C .vm/db log` on your Mac, authored by `datakit`.
   with `CFLAGS_WARN=-w`.
 - **SSH over vsock relies on Ubuntu's systemd,** which listens on a vsock port on its own.
   Another distribution may not.
-- **vpnkit can't forward a host port to the guest by itself,** so the web page reaches your Mac
+- **VPNKit can't forward a host port to the guest by itself,** so the web page reaches your Mac
   through an `ssh -L` tunnel.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than
   100 characters. Run `make` from this folder.
@@ -358,7 +358,7 @@ frozen. Run `make destroy up`.
 
 ### The guest has no internet access
 
-Check that vpnkit is running with `make status`, and read its log:
+Check that VPNKit is running with `make status`, and read its log:
 
 ```bash
 tail -50 .vm/vpnkit.log
@@ -382,7 +382,7 @@ wasn't tested. `make purge` starts over.
 
 ## Tested
 
-On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, vpnkit and DataKit at the
+On macOS 26.7.3, an Intel Core i5-1038NG7, Ubuntu 26.04.1, HyperKit, VPNKit and DataKit at the
 pinned commits, Ansible core 2.21, `qemu-img` 11.0.1, as a normal user. The three programs and
 the Ubuntu files were copied from an earlier build on the same Mac:
 
@@ -421,7 +421,7 @@ Earlier versions of this project were also tested:
   mounted `rw`, and after `make reload` it was `ro`
 - Publishing while the VM was off, then `make up`, with the database mounted before any
   `make provision`
-- Compiling all three from nothing into `build/`: HyperKit in 20 seconds, vpnkit in 8 minutes
+- Compiling all three from nothing into `build/`: HyperKit in 20 seconds, VPNKit in 8 minutes
   and DataKit in 14 minutes; and DataKit alone with `make -C ../../compile datakit`
 - Starting with no `images/` or `build/`, through to `make purge`
 - Powering off from inside the guest, then `make up` and `make halt`
