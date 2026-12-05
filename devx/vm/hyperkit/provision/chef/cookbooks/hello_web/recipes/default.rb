@@ -11,9 +11,10 @@ directory docroot do
   recursive true
 end
 
-cookbook_file "#{docroot}/index.html" do
-  source 'index.html'
+template "#{docroot}/index.html" do
+  source 'index.html.erb'
   mode '0644'
+  variables title: node['hello_web']['title'], note: node['hello_web']['note']
   notifies :reload, 'service[nginx]'
 end
 

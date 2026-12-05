@@ -117,9 +117,9 @@ start: compile image
 bootstrap:
 	$(SSH) "sudo bash -s -- '$(CINC_VERSION)' '$(CINC_URL)' '$(CINC_SHA256)'" <scripts/install-cinc.sh
 
-# Copy client.rb and cookbooks/ into the guest, removing files you've removed here
+# Copy client.rb, roles/ and the shared cookbooks into the guest, removing files you've removed here
 sync:
-	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" client.rb cookbooks roles ubuntu@guest:$(CHEF_DIR)/
+	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" client.rb roles ../../provision/chef/cookbooks ubuntu@guest:$(CHEF_DIR)/
 
 provision: bootstrap sync
 	$(SSH) "sudo cinc-client --local-mode --config $(CHEF_DIR)/client.rb \

@@ -27,11 +27,12 @@ if check_platform; then
   check_ports "$DIR" HTTP_PORT
   check_downloads "$DIR"
   check_space "$DIR"
-  check_project "$DIR" "Makefile, cloud-init/, client.rb, cookbooks/, roles/, scripts/ and compile/" \
+  check_project "$DIR" "Makefile, cloud-init/, client.rb, roles/, scripts/, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data client.rb \
-    cookbooks/hello_web/recipes/default.rb cookbooks/hello_web/templates/default/nginx.conf.erb \
-    cookbooks/hello_web/files/default/index.html cookbooks/apt_update/recipes/default.rb \
-    roles/web.json \
+    ../../provision/chef/cookbooks/hello_web/recipes/default.rb \
+    ../../provision/chef/cookbooks/hello_web/templates/default/nginx.conf.erb \
+    ../../provision/chef/cookbooks/hello_web/templates/default/index.html.erb \
+    ../../provision/chef/cookbooks/common_base/recipes/default.rb roles/web.json \
     scripts/install-cinc.sh ../../compile/Makefile
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi

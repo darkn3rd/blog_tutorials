@@ -1,8 +1,14 @@
 {
   "name": "web",
   "description": "What the VM, which is the only node, gets",
+  "default_attributes": {
+    "hello_web": {
+      "title": "HyperKit, vpnkit and Chef",
+      "note": "provisioned by Chef"
+    }
+  },
   "run_list": [
-    "recipe[apt_update]",
+    "recipe[common_base]",
     "recipe[hello_web]"
   ]
 }
