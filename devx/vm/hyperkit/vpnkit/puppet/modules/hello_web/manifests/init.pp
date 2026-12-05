@@ -2,16 +2,9 @@
 class hello_web (
   String[1] $docroot = '/var/www/example',
 ) {
-  # refresh the package lists only while nginx still has to be installed
-  exec { 'apt-get update':
-    command => '/usr/bin/apt-get -o DPkg::Lock::Timeout=120 update',
-    creates => '/usr/sbin/nginx',
-  }
-
   package { 'nginx':
     ensure          => installed,
     install_options => ['-o', 'DPkg::Lock::Timeout=120'],
-    require         => Exec['apt-get update'],
   }
 
   file { $docroot:
@@ -29,7 +22,7 @@ class hello_web (
 
   file { '/etc/nginx/sites-available/example':
     ensure  => file,
-    source  => 'puppet:///modules/hello_web/nginx.conf',
+    content => epp('hello_web/nginx.conf.epp', { 'docroot' => $docroot }),
     mode    => '0644',
     require => Package['nginx'],
     notify  => Service['nginx'],

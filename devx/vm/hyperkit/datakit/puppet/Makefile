@@ -56,16 +56,12 @@ SSH_OPTS := -i $(KEY) -o ProxyCommand='nc -U $(SSH_SOCK)' -o IdentitiesOnly=yes 
 	-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 SSH := ssh $(SSH_OPTS) ubuntu@guest
 
-# Commits site/ into DataKit's repository, whatever your Git settings are.
-GIT_DB := git --git-dir=$(DB)/.git --work-tree=site -c user.name=publish \
+# Commits the Puppet code into DataKit's repository, whatever your Git settings are.
+GIT_DB := git --git-dir=$(DB)/.git --work-tree=. -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
-# manifests/ and modules/ go to a branch of their own, so that the web server, which serves
-# master, doesn't hand them out. It has its own index file, to leave master's alone.
-GIT_PUPPET := GIT_INDEX_FILE=$(DB)/.git/index.puppet git --git-dir=$(DB)/.git --work-tree=. \
-	-c user.name=publish -c user.email=publish@localhost -c commit.gpgsign=false
-# where the guest sees that branch, through the DataKit mount
-PUPPET_DIR := /mnt/db/branch/puppet/ro
-MOUNT_UNIT := modules/hello_web/files/mnt-db.mount
+# where the guest sees the latest commit, through the DataKit mount
+PUPPET_DIR := /mnt/db/branch/master/ro
+MOUNT_UNIT := modules/datakit_mount/files/mnt-db.mount
 # puppet apply, with the manifests and modules in PUPPET_DIR in the guest
 APPLY = sudo /opt/puppetlabs/bin/puppet apply --modulepath=$(PUPPET_DIR)/modules \
 	--detailed-exitcodes --color=false $(PUPPET_DIR)/manifests/site.pp
@@ -139,29 +135,17 @@ start: compile image $(DB)
 		$(call alive,$(TUNNEL_PID)) || { echo "Could not forward port $(HTTP_PORT); is it in use?" >&2; exit 1; }; \
 	fi
 
-# Commit site/index.html to the master branch, and manifests/ and modules/ to the puppet branch.
-# The guest serves the page straight from DataKit, so this changes it without Puppet, and works
-# whether the VM is running or not.
-# read-tree starts from the branch's latest commit, which may not be one made here.
+# Commit manifests/ and modules/ to DataKit's database, the share the guest reads them from.
+# Nothing in the VM changes until Puppet applies them, and the VM needn't be running.
+# Starting from an empty index makes the commit match your folders, removed files included.
 publish: $(DB)
-	@if $(GIT_DB) rev-parse -q --verify HEAD >/dev/null; then $(GIT_DB) read-tree HEAD; fi
-	@$(GIT_DB) add -f index.html
+	@$(GIT_DB) read-tree --empty
+	@$(GIT_DB) add -f -- manifests modules ':(exclude,glob)**/.DS_Store'
 	@if $(GIT_DB) diff --cached --quiet; then \
 		echo "Nothing new to publish."; \
 	else \
-		$(GIT_DB) commit -q --no-verify -m "Publish site/index.html" && \
+		$(GIT_DB) commit -q --no-verify -m "Publish manifests/ and modules/" && \
 		echo "Published as commit $$($(GIT_DB) rev-parse --short HEAD)."; \
-	fi
-	@$(GIT_PUPPET) read-tree --empty
-	@$(GIT_PUPPET) add -f -- manifests modules ':(exclude,glob)**/.DS_Store'
-	@tree=$$($(GIT_PUPPET) write-tree) || exit 1; \
-	parent=$$($(GIT_PUPPET) rev-parse -q --verify refs/heads/puppet); \
-	if [ -n "$$parent" ] && [ "$$tree" = "$$($(GIT_PUPPET) rev-parse "$$parent^{tree}")" ]; then \
-		echo "No new manifests to publish."; \
-	else \
-		commit=$$($(GIT_PUPPET) commit-tree "$$tree" $${parent:+-p $$parent} -m "Publish manifests/ and modules/") && \
-		$(GIT_PUPPET) update-ref refs/heads/puppet "$$commit" && \
-		echo "Published the manifests as commit $$($(GIT_PUPPET) rev-parse --short "$$commit")."; \
 	fi
 
 # Install OpenVox in the guest, and mount the database, which is how the manifests get there.

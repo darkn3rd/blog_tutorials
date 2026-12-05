@@ -15,7 +15,7 @@ differ in how the VM gets its network, and `datakit` also gives it a
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
 | [`datakit/ansible`](datakit/ansible) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/chef`](datakit/chef) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P, which also delivers the cookbooks | No | <http://localhost:8080>, through an SSH tunnel |
-| [`datakit/puppet`](datakit/puppet) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P, which also delivers the manifests | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/puppet`](datakit/puppet) | vpnkit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
 
 Each folder has its own Makefile and README. Run `make` from inside it.
 

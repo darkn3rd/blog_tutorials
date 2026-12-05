@@ -29,7 +29,8 @@ if check_platform; then
   check_space "$DIR"
   check_project "$DIR" "Makefile, cloud-init/, manifests/, modules/, scripts/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data manifests/site.pp \
-    modules/hello_web/manifests/init.pp modules/hello_web/files/nginx.conf \
+    modules/hello_web/manifests/init.pp modules/hello_web/templates/nginx.conf.epp \
+    modules/apt_update/manifests/init.pp \
     modules/hello_web/files/index.html \
     scripts/install-openvox.sh ../../compile/Makefile
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel

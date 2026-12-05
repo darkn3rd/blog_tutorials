@@ -63,7 +63,7 @@ description = "Build the three programs, download the image, create or start the
 run = "make up"
 
 [tasks.publish]
-description = "Commit the web page and the manifests to DataKit's database"
+description = "Commit the manifests and modules to DataKit's database"
 run = "make publish"
 
 [tasks.bootstrap]

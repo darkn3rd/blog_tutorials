@@ -56,8 +56,9 @@ into your home folder.
 | --- | --- |
 | `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything, installs OpenVox and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `manifests/site.pp` | What the VM gets: the `hello_web` class |
-| `modules/hello_web/` | The Puppet module: its class, the web page and the web server config |
+| `manifests/site.pp` | What the VM gets: the `apt_update` and `hello_web` classes |
+| `modules/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `modules/hello_web/` | nginx: its class, the web page and a template for the web server config |
 | `scripts/install-openvox.sh` | Installs the OpenVox agent in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the build and the VM, and prints fixes |
@@ -150,7 +151,18 @@ make provision
 `rsync` copies the change into the guest, and Puppet writes the new page and lists what it
 changed. Because the file changed, it notifies `Service['nginx']`, which reloads the web
 server. Run `make provision` again without changes and Puppet lists no changes, only that it
-applied the catalog.
+applied the catalog. When apt's package lists are over a day old, it also lists refreshing
+them.
+
+The page is served from the class's `docroot` parameter, `/var/www/example` by default, which
+also sets nginx's `root`. To use another folder, replace `include hello_web` in
+`manifests/site.pp` with:
+
+```puppet
+class { 'hello_web': docroot => '/var/www/other' }
+```
+
+Puppet doesn't create the parent folders, and leaves the old folder in place.
 
 The version of OpenVox is set by `OPENVOX_VERSION`, `OPENVOX_URL` and `OPENVOX_SHA256` in the
 Makefile. Change all three together; the URL also names the major version, as `openvox9`.
@@ -169,8 +181,11 @@ Makefile. Change all three together; the URL also names the major version, as `o
   guest, Puppet does run as root, with `sudo`.
 - **`make sync` removes files in the guest's `manifests/` and `modules/` that you've removed
   here.** Don't keep your own files there.
-- **No Forge modules are used,** so `apt` is refreshed with an `exec`, only while nginx still
-  has to be installed.
+- **apt's package lists are refreshed at most once a day.** No Forge modules are used:
+  `apt_update` runs `apt-get update` with an `exec` when apt's last successful update is over a
+  day old, before any package. A package source you add yourself isn't fetched until then. If
+  the repositories can't be reached, `apt-get update` still succeeds, and the next run tries
+  again.
 - **vpnkit can't forward a host port to the guest by itself,** so the web page reaches your Mac
   through an `ssh -L` tunnel.
 - **SSH over vsock relies on Ubuntu's systemd,** which listens on a vsock port on its own.
@@ -250,20 +265,26 @@ commits, OpenVox agent 9.5.0, `qemu-img` 11.0.1, as a normal user. The two progr
 Ubuntu files were copied from an earlier build on the same Mac, so this project's own compile
 and download weren't run:
 
-- `mise run doctor` and `make up` on a new VM
-- `make bootstrap` (13 seconds), which left the agent service disabled, also after a reboot,
-  and a second time, which found OpenVox installed
-- `make provision` (23 seconds), `make verify` returning `200 OK`, and a second
-  `make provision`, which changed nothing
+- `make doctor`, `mise run doctor` and `make up` on a new VM
+- `make bootstrap` (11 seconds), and a second time, which found OpenVox installed
+- `make provision` (25 seconds), which refreshed apt's lists and installed nginx,
+  `make verify` returning `200 OK`, and a second `make provision`, which changed nothing
+- Puppet's relationship graph showing `apt-get update` ordered before the nginx package
+- `make provision` with apt's last update made to look two days old, which refreshed the
+  lists, and once more, which didn't
+- Editing the page and the config template, which `make provision` applied and reloaded nginx
+  for
+- Another `docroot`, applied from a copy of the manifests in the guest: nginx's `root` and the
+  page followed it
+- Removing a file from the module, which `make sync` also removed from the guest, with `rsync`
+  3.5.2
+- A failing resource and a manifest that didn't compile, each of which made `make provision`
+  fail
 - An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
   it active
-- Editing the page, which `make provision` applied and reloaded nginx for
-- Removing a file from the module, which `make sync` also removed from the guest, with macOS's
-  own `rsync`; copying was also tested with Homebrew's
-- A failing resource and a manifest with a syntax error, each of which made `make provision`
-  fail
-- `make halt`, `make up` from a stopped VM, `make reload` and `make destroy`
-- `make doctor` with the VM running, and `mise run provision` and `mise run versions`
+- `make halt`, `make up` from a stopped VM, `make reload`, which left the agent service
+  disabled, and `make destroy`
+- `make doctor` with the VM running
 
 Not tested: compiling and downloading from this folder; `make purge`; `mise run deps` and
 `mise run setup`; the `halt` fallback that kills HyperKit; `HTTP_PORT`, `CPUS`, `MEMORY` or

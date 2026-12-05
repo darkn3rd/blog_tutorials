@@ -13,13 +13,23 @@ build of Puppet. Nothing on your Mac runs as root. Three programs work together:
   server, so `ssh` can get in.
 
 Puppet runs inside the guest with `puppet apply`: there is no Puppet server, and your Mac
-needs no Puppet. `make bootstrap` installs the OpenVox agent in the guest. The manifests and
-modules reach it through DataKit: you commit them on your Mac, and `puppet apply` reads them
-from the mount, so nothing is copied over SSH. The web server serves its page from DataKit too.
+needs no Puppet. `make bootstrap` installs the OpenVox agent in the guest and mounts DataKit,
+which is the **code share**. It carries the manifests and modules, and Puppet installs
+everything from them, the web page included. nginx serves `/var/www/example` on the guest's own
+disk, never the share.
+
+This is a small version of running Puppet without a server, with the code on a file share:
+
+| In a data center | Here |
+| --- | --- |
+| A file server, such as NFS, holding the code | DataKit |
+| `git pull` on the file server | `make publish` |
+| A node mounting the share | `/mnt/db` in the VM |
+| The node applying the code | `puppet apply`, run by `make provision` |
 
 **DataKit is not a shared folder.** The guest doesn't see a folder from your Mac. It sees the
-commits on a Git repository's branches, so a change to a manifest reaches the guest only once
-`make publish` or `make provision` has committed it.
+commits on a Git repository's `master` branch, so a change reaches the guest only once
+`make publish` or `make provision` has committed it. It takes effect when Puppet applies it.
 
 All three projects are old: DataKit's upstream is archived, with its last commit in July 2019,
 and HyperKit's last commit was in February 2022. Read [Things to know](#things-to-know) before
@@ -62,10 +72,11 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, publishes, starts and stops everything, installs OpenVox and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `manifests/site.pp` | What the VM gets: the `hello_web` class |
-| `modules/hello_web/` | The Puppet module: its class, the web server config and the systemd unit that mounts DataKit |
+| `manifests/site.pp` | What the VM gets: the `apt_update`, `datakit_mount` and `hello_web` classes |
+| `modules/apt_update/` | Refreshes apt's package lists, before any package is installed |
+| `modules/datakit_mount/` | The systemd unit that mounts DataKit, and the class that manages it |
+| `modules/hello_web/` | nginx: its class, the web page and a template for the web server config |
 | `scripts/install-openvox.sh` | Installs the OpenVox agent in the guest; `make bootstrap` runs it there |
-| `site/index.html` | The web page, which `make publish` commits to DataKit |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
@@ -78,13 +89,15 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 | --- | --- |
 | Internet access, for `apt` and OpenVox | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
-| The web page | The `master` branch, at `/mnt/db/branch/master/ro` |
-| The manifests and modules | The `puppet` branch, at `/mnt/db/branch/puppet/ro` |
+| The Puppet code, web page included | The `master` branch, at `/mnt/db/branch/master/ro` |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
 | The web page on `localhost` | `ssh -L` forwards `localhost:8080` to port 80 in the guest, through the same socket. |
 
 DataKit listens only on its socket in `.vm/`, not on a network port, and the guest has no
 address on your network.
+
+nginx doesn't read the share. Puppet copies the page from the module into `/var/www/example`,
+the `docroot` parameter of `hello_web`, which also sets nginx's `root`.
 
 ## Usage
 
@@ -98,7 +111,7 @@ address on your network.
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
 | `make up` | `mise run up` | Build what's missing, create or start the VM and wait for it, without Puppet |
 | `make up PROVISION=true` | `PROVISION=true mise run up` | The same, then `make provision` |
-| `make publish` | `mise run publish` | Commit `site/index.html`, `manifests/` and `modules/` to DataKit's database |
+| `make publish` | `mise run publish` | Commit `manifests/` and `modules/` to DataKit's database |
 | `make bootstrap` | `mise run bootstrap` | Install the OpenVox agent in the guest, if it isn't there, and mount the database |
 | `make provision` | `mise run provision` | `make publish bootstrap`, then `puppet apply` in the guest |
 | `make verify` | `mise run verify` | `curl` the web page |
@@ -145,7 +158,7 @@ same value to every later `make` command.
 | Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the network card, the vsock and 9P devices and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
-| Publish | `git` commits `site/index.html` to `master`, and `manifests/` and `modules/` to `puppet` |
+| Publish | `git` commits `manifests/` and `modules/` to `master` |
 | Install OpenVox | In the guest: `curl` the pinned package, check its SHA-256, `apt-get install` it, then disable its agent service |
 | Mount the database | Over SSH: install the systemd mount unit from the module and start it |
 | Configure | `sudo puppet apply` in the guest, with the manifests and modules on the mount |
@@ -154,27 +167,41 @@ same value to every later `make` command.
 
 ## Changing the configuration
 
-To change the web page, edit `site/index.html` and publish it. The page changes without
-running Puppet, and this works while the VM is off too:
-
-```bash
-make publish
-```
-
-To change the configuration, edit the module and run:
+Edit the web page, in `modules/hello_web/files/index.html`, or anything else in `manifests/`
+or `modules/`, then run:
 
 ```bash
 make provision
 ```
 
-It commits the change, and Puppet applies it and lists what it changed. Run it again without
-changes and nothing is published, and Puppet lists no changes.
+It publishes the change to the share, and Puppet applies it and lists what it changed. Run it
+again without changes and nothing is published, and Puppet lists no changes. When apt's package
+lists are over a day old, it lists refreshing them.
 
-You can read the history of what was published:
+The two steps are separate, so you can watch a change being managed:
+
+1. `make publish` puts the change on the share. The web page stays as it was, and this works
+   while the VM is off too.
+2. `make provision` has Puppet apply it, and the web page changes.
+
+Puppet also corrects drift: if a file it manages is edited in the guest, the next
+`make provision` puts it back.
+
+To roll back, restore the old version of the file and run `make provision` again. The history
+of what was published is in the share:
 
 ```bash
-git -C .vm/db log --oneline puppet
+git -C .vm/db log --oneline master
 ```
+
+The page is served from the class's `docroot` parameter. To use another folder, replace
+`include hello_web` in `manifests/site.pp` with:
+
+```puppet
+class { 'hello_web': docroot => '/var/www/other' }
+```
+
+Puppet doesn't create the parent folders, and leaves the old folder in place.
 
 The version of OpenVox is set by `OPENVOX_VERSION`, `OPENVOX_URL` and `OPENVOX_SHA256` in the
 Makefile. Change all three together; the URL also names the major version, as `openvox9`.
@@ -186,22 +213,27 @@ Makefile. Change all three together; the URL also names the major version, as `o
   success, so a failed resource fails `make provision`.
 - **The agent daemon is disabled.** The package enables `puppet.service` to start on boot,
   where it looks for a Puppet server. `make bootstrap` turns it off.
-- **The guest can read both branches.** DataKit asks for no password, and root in the guest can
-  rewrite the database, including the manifests Puppet applies. Don't put secrets in them.
-- **Everything on `master` is on the web server.** The manifests are on a separate branch to
-  keep them off it.
-- **`make publish` replaces the `puppet` branch's contents** with your `manifests/` and
-  `modules/`. Commits made to that branch elsewhere stay in its history, not in its files.
-- **The manifests mount themselves.** The class manages the unit that mounts DataKit, so
+- **Root in the guest can rewrite the share,** and Puppet applies what it finds there as root.
+  DataKit asks for no password. Don't put secrets in the code.
+- **`make publish` replaces the `master` branch's contents** with your `manifests/` and
+  `modules/`, whether or not you've committed them to your own repository. Commits made to that
+  branch elsewhere stay in its history, not in its files.
+- **A changed mount unit takes effect at `make reload`.** Restarting the mount unmounts
+  DataKit, and mounting it again fails with `mount() failed: Function not implemented` until
+  then. This is why nothing in `datakit_mount` restarts it.
+- **The manifests mount themselves.** `datakit_mount` manages the unit that mounts DataKit, so
   `make bootstrap` installs the same unit first, or Puppet couldn't read the manifest.
 - **Puppet writes nothing to the mount.** It read from it without any extra settings.
 - **If DataKit stops, the VM stops with it.** HyperKit exits as soon as it loses the 9P
   connection, without shutting the guest down. This is why the Makefile starts DataKit before
   HyperKit and stops it after.
-- **DataKit has no file times.** Every file in the mount is dated 1970. Puppet compares file
-  contents, and the web server config turns off the headers nginx would derive from the dates.
-- **No Forge modules are used,** so `apt` is refreshed with an `exec`, only while nginx still
-  has to be installed.
+- **DataKit has no file times.** Every file on the share is dated 1970. Puppet compares file
+  contents, and the files it installs get real dates.
+- **apt's package lists are refreshed at most once a day.** No Forge modules are used:
+  `apt_update` runs `apt-get update` with an `exec` when apt's last successful update is over a
+  day old, before any package. A package source you add yourself isn't fetched until then. If
+  the repositories can't be reached, `apt-get update` still succeeds, and the next run tries
+  again.
 - **OpenVox's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `OPENVOX_URL`.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
@@ -236,9 +268,9 @@ grep -a 'virtio-9p' .vm/console.log
 If it did, DataKit stopped first; its log is `.vm/datakit.log`. Run `make up`. The log is
 overwritten on each start, so copy it first.
 
-### Puppet can't find `site.pp` or the module
+### Puppet can't find `site.pp` or a module
 
-The guest can't see the `puppet` branch. Publish and mount it again, then look from the guest:
+The guest can't see the published code. Publish and mount it again, then look from the guest:
 
 ```bash
 make publish bootstrap
@@ -251,8 +283,11 @@ make ssh
 and in the guest:
 
 ```bash
-ls /mnt/db/branch/puppet/ro
+ls /mnt/db/branch/master/ro
 ```
+
+If mounting fails with `Function not implemented`, the database was unmounted while the VM
+was running. Run `make reload`.
 
 ### `puppet apply` fails
 
@@ -276,25 +311,38 @@ pinned commits, OpenVox agent 9.5.0, `qemu-img` 11.0.1, as a normal user. The th
 and the Ubuntu files were copied from an earlier build on the same Mac, so this project's own
 compile and download weren't run:
 
-- `mise run doctor` and `make up` on a new VM
+- `make doctor`, `mise run doctor` and `make up` on a new VM
 - `make bootstrap` (13 seconds), and a second time, which found OpenVox installed
-- `make provision` (26 seconds) with the manifest and module read from the DataKit mount,
+- `make provision` (25 seconds), which published the code and installed nginx and the page,
   `make verify` returning `200 OK`, and a second `make provision`, which published and changed
   nothing
+- `/var/www/example` being an ordinary folder on the guest's disk, nginx's `root` pointing at
+  it, and the page having a current `Last-Modified` date
+- `make publish` of an edited page, which reached the share and left the web page alone until
+  `make provision`; then restoring the file, which `make provision` applied
+- A line added to the page by hand in the guest, which `make provision` removed
+- Changing the config template and adding a file, which `make provision` published and
+  applied, then undoing both, which also removed the added file from the share
+- A failing resource, which made `make provision` fail, then succeed once fixed
 - An interactive `make ssh`, typed by a script, where `systemctl status nginx.service` showed
   it active
-- The web server answering `404` for `site.pp` and the class
-- `make publish` alone changing the page
-- Changing a module file and adding one, which `make provision` applied despite DataKit's 1970
-  file dates, then undoing both, which also removed the added file from the mount
-- A failing resource, which made `make provision` fail, then succeed once fixed
-- `make halt`, publishing a change while the VM was off, `make up`, with the guest seeing the
-  change and the agent service still disabled, `make provision` and `make reload`
-- `make doctor` with the VM running, `mise run doctor`, `mise run provision` and
+- `make halt`, publishing a change while the VM was off, `make up`, where the share had the
+  change and the web page didn't, then `make provision`, which applied it
+- `make reload`, after which the mount was active and the agent service still disabled
+- `make doctor` with the VM running, `git fsck` on the database, which reported nothing, and
   `make destroy`
+
+Tested before the web page moved into the module, with `apt_update` and `datakit_mount` doing
+the same as now:
+
+- Puppet's relationship graph showing `apt-get update` ordered before the nginx package
+- `make provision` with apt's last update made to look two days old, which refreshed the lists
+- Adding `ro` to the mount unit's options: after `make provision` the share was still mounted
+  `rw`, and after `make reload` it was `ro`
 
 Not tested: compiling and downloading from this folder; `make purge`; `mise run deps` and
 `mise run setup`; the `halt` fallback that kills HyperKit; killing DataKit; pushing to the
-`puppet` branch from a clone; large modules, or many of them; `HTTP_PORT`, `CPUS`, `MEMORY` or
-`DISK_SIZE` overrides; another `OPENVOX_VERSION`; a run longer than a few minutes; any VPN
-software on the Mac; and any Mac other than the one above. The timings are from single runs.
+`master` branch from a clone; another `docroot` in this folder; large modules, or many of them;
+`HTTP_PORT`, `CPUS`, `MEMORY` or `DISK_SIZE` overrides; another `OPENVOX_VERSION`; a run longer
+than a few minutes; any VPN software on the Mac; and any Mac other than the one above. The
+timings are from single runs.
