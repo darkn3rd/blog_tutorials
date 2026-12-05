@@ -1,5 +1,5 @@
 # apt's package lists, refreshed when they're over a day old.
-bundle agent apt_update
+bundle agent common_base
 {
   classes:
       # apt touches the stamp file after an update, but not when it can't reach the repositories

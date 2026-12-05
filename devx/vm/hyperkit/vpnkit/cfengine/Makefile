@@ -117,9 +117,9 @@ start: compile image
 bootstrap:
 	$(SSH) "sudo bash -s -- '$(CFENGINE_VERSION)' '$(CFENGINE_URL)' '$(CFENGINE_SHA256)'" <scripts/install-cfengine.sh
 
-# Copy cfengine/ into the guest, removing files you've removed here
+# Copy cfengine/ and the shared code in ../../provision/cfengine/ into the guest, removing files you've removed here
 sync:
-	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" cfengine/ ubuntu@guest:$(CF_DIR)/
+	rsync -rt --delete --exclude=.DS_Store -e "ssh $(SSH_OPTS)" cfengine/ ../../provision/cfengine/ ubuntu@guest:$(CF_DIR)/
 
 # In the guest: copy the synced policy into place, then run cf-agent (see scripts/apply.sh)
 provision: bootstrap sync

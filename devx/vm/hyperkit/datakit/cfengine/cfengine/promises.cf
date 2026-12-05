@@ -5,14 +5,15 @@ body common control
       inputs => {
         # the standard library, from the package
         "$(sys.workdir)/masterfiles/lib/stdlib.cf",
-        "apt_update/main.cf",
+        "common_base/main.cf",
         "datakit_mount/main.cf",
         "hello_web/main.cf",
       };
       bundlesequence => {
-        "apt_update",
+        "common_base",
         "datakit_mount",
-        hello_web("/var/www/example"),
+        hello_web("/var/www/example", "HyperKit, vpnkit, DataKit and CFEngine",
+                  "installed by CFEngine from DataKit's code share"),
       };
       # promises run in the order they are written, not grouped by type
       evaluation_order => "top_down";

@@ -1,5 +1,5 @@
 # nginx, serving one web page from docroot.
-bundle agent hello_web(docroot)
+bundle agent hello_web(docroot, title, note)
 {
   packages:
       "nginx"
@@ -11,9 +11,11 @@ bundle agent hello_web(docroot)
         create => "true",
         perms => mog("755", "root", "root");
 
-      # local_dcp copies when the contents differ, whatever the files' dates are
       "$(docroot)/index.html"
-        copy_from => local_dcp("$(this.promise_dirname)/files/index.html"),
+        create => "true",
+        template_method => "mustache",
+        edit_template => "$(this.promise_dirname)/templates/index.html.mustache",
+        template_data => parsejson('{ "title": "$(title)", "note": "$(note)" }'),
         perms => mog("644", "root", "root");
 
       "/etc/nginx/sites-available/example"
