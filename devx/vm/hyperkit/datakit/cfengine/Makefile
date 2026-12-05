@@ -61,7 +61,7 @@ GIT_DB := git --git-dir=$(DB)/.git --work-tree=. -c user.name=publish \
 	-c user.email=publish@localhost -c commit.gpgsign=false
 # where the guest sees the latest commit, through the DataKit mount
 CF_DIR := /mnt/db/branch/master/ro/cfengine
-MOUNT_UNIT := ../../provision/cfengine/datakit_mount/files/mnt-db.mount
+MOUNT_UNIT := ../../provision/cfengine/bundles/datakit_mount/files/mnt-db.mount
 
 # The braces matter: without them, `! $(call alive,...)` negates only the first test.
 alive = { test -s $(1) && kill -0 "$$(cat $(1))"; } 2>/dev/null

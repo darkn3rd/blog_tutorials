@@ -5,9 +5,9 @@ body common control
       inputs => {
         # the standard library, from the package
         "$(sys.workdir)/masterfiles/lib/stdlib.cf",
-        "common_base/main.cf",
-        "datakit_mount/main.cf",
-        "hello_web/main.cf",
+        "bundles/common_base/main.cf",
+        "bundles/datakit_mount/main.cf",
+        "bundles/hello_web/main.cf",
       };
       bundlesequence => {
         "common_base",

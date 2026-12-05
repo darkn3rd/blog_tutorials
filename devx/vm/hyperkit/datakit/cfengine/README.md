@@ -72,10 +72,10 @@ home folder.
 | --- | --- |
 | `Makefile` | Builds the programs, creates the disk, seed and database, publishes, starts and stops everything, installs CFEngine and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `cfengine/promises.cf` | What the VM gets: the `apt_update`, `datakit_mount` and `hello_web` bundles, in that order |
-| `cfengine/apt_update/` | Refreshes apt's package lists, before any package is installed |
-| `cfengine/datakit_mount/` | The systemd unit that mounts DataKit, and the bundle that manages it |
-| `cfengine/hello_web/` | nginx: its bundle, the web page and a template for the web server config |
+| `cfengine/promises.cf` | What the VM gets: the `common_base`, `datakit_mount` and `hello_web` bundles, in that order, and the page's title |
+| `../../provision/cfengine/bundles/common_base/` | Refreshes apt's package lists, before any package is installed |
+| `../../provision/cfengine/bundles/datakit_mount/` | The systemd unit that mounts DataKit, and the bundle that manages it |
+| `../../provision/cfengine/bundles/hello_web/` | nginx: its bundle, and templates for the web page and the web server config |
 | `scripts/install-cfengine.sh` | Installs CFEngine in the guest; `make bootstrap` runs it there |
 | `scripts/apply.sh` | Copies the policy into place and runs `cf-agent`; `make provision` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
@@ -90,14 +90,14 @@ The VM has 2 CPUs, 4 GiB of memory and a 20 GiB disk.
 | --- | --- |
 | Internet access, for `apt` and CFEngine | The guest's network card connects to vpnkit through `.vm/ethernet.sock`. |
 | The database | HyperKit's `virtio-9p` device, tagged `db`, connects to DataKit through `.vm/db.sock`. The guest mounts the tag at `/mnt/db`. |
-| The policy, web page included | The `master` branch, at `/mnt/db/branch/master/ro/cfengine` |
+| The policy, with the bundles | The `master` branch, at `/mnt/db/branch/master/ro/cfengine` |
 | SSH from your Mac | HyperKit's `virtio-sock` device creates `.vm/vsock/guest.00000016`, a socket that connects to port 22 on the guest's vsock. `nc -U` is the SSH proxy. |
 | The web page on `localhost` | `ssh -L` forwards `localhost:8080` to port 80 in the guest, through the same socket. |
 
 DataKit listens only on its socket in `.vm/`, not on a network port, and the guest has no
 address on your network.
 
-nginx doesn't read the share. CFEngine copies the page from the policy's `hello_web/files/` into
+nginx doesn't read the share. CFEngine writes the page from the `hello_web` bundle's template into
 `/var/www/example`, which is also nginx's `root`.
 
 ## Usage
@@ -159,17 +159,18 @@ same value to every later `make` command.
 | Boot | `hyperkit`, with the kernel and initrd, a virtio disk, the network card, the vsock and 9P devices and the seed ISO |
 | Know when it's ready | Poll SSH through the vsock socket, then `cloud-init status --wait` |
 | Reach the web page | An `ssh -L` tunnel from `localhost:8080` to the guest's port 80 |
-| Publish | `git` commits `cfengine/` to `master` |
+| Publish | `git` commits `cfengine/` and `../../provision/cfengine/` to `master`, as one `cfengine/` folder |
 | Install CFEngine | In the guest: `curl` the pinned `cfengine-community` package, check its SHA-256, `apt-get install` it, set up the apt package module and disable the `cfengine3` service |
-| Mount the database | Over SSH: install the systemd mount unit from `cfengine/datakit_mount/` and start it |
+| Mount the database | Over SSH: install the systemd mount unit from `../../provision/cfengine/bundles/datakit_mount/files/` and start it |
 | Configure | In the guest: `rsync` the policy from the mount to `/var/cfengine/inputs`, check it with `cf-promises`, then `cf-agent` |
 | Track the VM state | PID files for HyperKit, vpnkit, DataKit and the tunnel |
 | Shut down | `poweroff` over SSH, then `kill` anything still running, DataKit last |
 
 ## Changing the configuration
 
-Edit the web page, in `cfengine/hello_web/files/index.html`, or anything else in `cfengine/`,
-then run:
+Change the page's title in `cfengine/promises.cf`, the second argument to `hello_web`, or the
+page itself in `../../provision/cfengine/bundles/hello_web/templates/index.html.mustache`,
+or anything else in either folder, then run:
 
 ```bash
 make provision
@@ -249,7 +250,7 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
   the Python that runs it. CFEngine's own update policy would do that on a managed host.
 - **Promises run in the order written,** because `promises.cf` sets
   `evaluation_order => "top_down"`. CFEngine's usual order groups them by type.
-- **apt's package lists are refreshed at most once a day.** `apt_update`, first in the
+- **apt's package lists are refreshed at most once a day.** `common_base`, first in the
   `bundlesequence`, runs `apt-get update` when apt's last successful update is over a day old. A
   package source you add yourself isn't fetched until then. If the repositories can't be
   reached, `apt-get update` still succeeds, and the next run tries again.

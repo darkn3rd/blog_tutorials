@@ -29,9 +29,9 @@ if check_platform; then
   check_space "$DIR"
   check_project "$DIR" "Makefile, cloud-init/, cfengine/, scripts/, provision/ and compile/" \
     Makefile mise.toml cloud-init/user-data cloud-init/meta-data cfengine/promises.cf \
-    ../../provision/cfengine/common_base/main.cf ../../provision/cfengine/hello_web/main.cf \
-    ../../provision/cfengine/hello_web/templates/nginx.conf.mustache \
-    ../../provision/cfengine/hello_web/templates/index.html.mustache scripts/install-cfengine.sh \
+    ../../provision/cfengine/bundles/common_base/main.cf ../../provision/cfengine/bundles/hello_web/main.cf \
+    ../../provision/cfengine/bundles/hello_web/templates/nginx.conf.mustache \
+    ../../provision/cfengine/bundles/hello_web/templates/index.html.mustache scripts/install-cfengine.sh \
     scripts/apply.sh ../../compile/Makefile
   check_helper_vm "$DIR" "$HTTP_PORT" vpnkit tunnel
 fi

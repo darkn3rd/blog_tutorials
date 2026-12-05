@@ -56,9 +56,9 @@ into your home folder.
 | --- | --- |
 | `Makefile` | Builds HyperKit and vpnkit, creates the disk and seed, starts and stops everything, installs CFEngine and runs it |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
-| `cfengine/promises.cf` | What the VM gets: the `apt_update` and `hello_web` bundles, in that order |
-| `cfengine/apt_update/` | Refreshes apt's package lists, before any package is installed |
-| `cfengine/hello_web/` | nginx: its bundle, the web page and a template for the web server config |
+| `cfengine/promises.cf` | What the VM gets: the `common_base` and `hello_web` bundles, in that order, and the page's title |
+| `../../provision/cfengine/bundles/common_base/` | Refreshes apt's package lists, before any package is installed |
+| `../../provision/cfengine/bundles/hello_web/` | nginx: its bundle, and templates for the web page and the web server config |
 | `scripts/install-cfengine.sh` | Installs CFEngine in the guest; `make bootstrap` runs it there |
 | `scripts/apply.sh` | Copies the policy into place and runs `cf-agent`; `make provision` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
@@ -143,7 +143,8 @@ same value to every later `make` command.
 
 ## Changing the configuration
 
-Edit `cfengine/hello_web/files/index.html`, then run:
+Change the page's title in `cfengine/promises.cf`, the second argument to `hello_web`, or the
+page itself in `../../provision/cfengine/bundles/hello_web/templates/index.html.mustache`, then run:
 
 ```bash
 make provision
@@ -208,7 +209,7 @@ Makefile. Change them together; the URL also names the Ubuntu release. 3.27.3 is
   the Python that runs it. CFEngine's own update policy would do that on a managed host.
 - **Promises run in the order written,** because `promises.cf` sets
   `evaluation_order => "top_down"`. CFEngine's usual order groups them by type.
-- **apt's package lists are refreshed at most once a day.** `apt_update`, first in the
+- **apt's package lists are refreshed at most once a day.** `common_base`, first in the
   `bundlesequence`, runs `apt-get update` when apt's last successful update is over a day old. A
   package source you add yourself isn't fetched until then. If the repositories can't be
   reached, `apt-get update` still succeeds, and the next run tries again.
