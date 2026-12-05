@@ -49,7 +49,7 @@ make doctor
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common_base` then `hello_web`, and the web page's title |
 | `../../provision/ansible/roles/common_base/` | What every host gets first: apt's package lists, refreshed before any package is installed |
-| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, and templates for the web page and web server config |
+| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, what differs between Linux distributions in `vars/`, and templates for the web page and web server config |
 | `inventory.yaml` | Tells Ansible how to reach the VM, on a `localhost` port, in the `web` group |
 | `ansible.cfg` | Ansible settings, including where the shared roles are |
 | `mise.toml` | `deps`, `versions` and the Ubuntu downloads, plus tasks that run the Makefile |
@@ -154,6 +154,14 @@ Two variables set what the page says and where it goes:
 | --- | --- | --- |
 | `hello_web_title` | `HyperKit`, which `playbook.yaml` sets to `HyperKit and gvproxy` | The page's title and heading |
 | `hello_web_docroot` | `/var/www/example` | The folder the page is served from, and nginx's `root` |
+
+More variables name what differs between Linux distributions: `hello_web_package`,
+`hello_web_service`, `hello_web_config` (where the server block goes), `hello_web_config_link`
+(the link that turns it on, `''` for none) and `hello_web_remove` (the stock sites to remove).
+The role's `vars/default.yaml` gives the last three their values, and `vars/Debian.yaml`, which
+the `os_family` fact picks for Ubuntu, changes them. A value set in `playbook.yaml`, the
+inventory or with `-e` overrides both, a list included. Only Ubuntu has been run, and
+`common_base` uses apt.
 
 Override the folder in `playbook.yaml`, the inventory or on the command line:
 

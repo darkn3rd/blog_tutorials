@@ -3,3 +3,15 @@
 hello_web_docroot: /var/www/example
 # what the web page says it runs on, in its title and heading
 hello_web_title: HyperKit
+hello_web_package: nginx
+hello_web_service: nginx
+
+# These differ between families of Linux distributions. Their values are in vars/: default.yaml,
+# changed by the family's own file, such as Debian.yaml. They have internal names there, because
+# vars loaded by the role would outrank the playbook's, so a playbook can still set these.
+# the server block, in a folder that nginx's main config includes
+hello_web_config: "{{ __hello_web_config }}"
+# a link that turns the config on, where the layout has one; '' for none
+hello_web_config_link: "{{ __hello_web_config_link }}"
+# stock configs whose server would answer instead of this one
+hello_web_remove: "{{ __hello_web_remove }}"

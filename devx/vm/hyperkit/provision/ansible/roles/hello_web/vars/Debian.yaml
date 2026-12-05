@@ -1,0 +1,6 @@
+---
+# Debian, and Ubuntu, which Ansible puts in the Debian family: the only one the tutorials run
+__hello_web_config: /etc/nginx/sites-available/example
+__hello_web_config_link: /etc/nginx/sites-enabled/example
+__hello_web_remove:
+  - /etc/nginx/sites-enabled/default

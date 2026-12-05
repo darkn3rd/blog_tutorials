@@ -1,0 +1,5 @@
+---
+# hello_web's values for any family of Linux distributions; the family's own file changes them
+__hello_web_config: /etc/nginx/conf.d/hello_web.conf
+__hello_web_config_link: ''
+__hello_web_remove: []

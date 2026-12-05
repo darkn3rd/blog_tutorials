@@ -1,9 +1,20 @@
 ---
-- name: Install nginx
+- name: Load the values for this family of Linux distributions
+  ansible.builtin.import_tasks: vars.yaml
+
+# apt waits for another apt run to finish, instead of failing
+- name: Install nginx with apt
   ansible.builtin.apt:
-    name: nginx
+    name: "{{ hello_web_package }}"
     state: present
     lock_timeout: 120
+  when: ansible_facts['pkg_mgr'] == 'apt'
+
+- name: Install nginx
+  ansible.builtin.package:
+    name: "{{ hello_web_package }}"
+    state: present
+  when: ansible_facts['pkg_mgr'] != 'apt'
 
 - name: Create the site root
   ansible.builtin.file:
@@ -21,21 +32,23 @@
 - name: Write the site config
   ansible.builtin.template:
     src: nginx.conf.j2
-    dest: /etc/nginx/sites-available/example
+    dest: "{{ hello_web_config }}"
     mode: "0644"
   notify: Reload nginx
 
 - name: Enable the site
   ansible.builtin.file:
-    src: /etc/nginx/sites-available/example
-    dest: /etc/nginx/sites-enabled/example
+    src: "{{ hello_web_config }}"
+    dest: "{{ hello_web_config_link }}"
     state: link
+  when: hello_web_config_link | length > 0
   notify: Reload nginx
 
-- name: Disable the default site
+- name: Remove the stock sites
   ansible.builtin.file:
-    path: /etc/nginx/sites-enabled/default
+    path: "{{ item }}"
     state: absent
+  loop: "{{ hello_web_remove }}"
   notify: Reload nginx
 
 # A rejected config fails the reload only once: on the next run the file already matches, so
@@ -46,6 +59,6 @@
 
 - name: Start nginx on boot
   ansible.builtin.service:
-    name: nginx
+    name: "{{ hello_web_service }}"
     state: started
     enabled: true
