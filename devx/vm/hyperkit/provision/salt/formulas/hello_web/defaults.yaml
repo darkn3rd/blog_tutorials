@@ -1,0 +1,16 @@
+# hello_web's settings. osfamilymap.yaml changes some of them for a family of Linux
+# distributions, and pillar values under hello_web:lookup override both, one by one.
+hello_web:
+  # where the web page goes; also nginx's root
+  docroot: /var/www/example
+  # what the web page says it runs on
+  title: HyperKit
+  note: provisioned by Salt
+  package: nginx
+  service: nginx
+  # the server block, in a folder that nginx's main config includes
+  config: /etc/nginx/conf.d/hello_web.conf
+  # a link that turns the config on, where the layout has one
+  config_link: ''
+  # stock configs whose server would answer instead of this one
+  remove: []

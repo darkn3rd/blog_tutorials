@@ -2,20 +2,24 @@
 
 These tutorials run an Ubuntu virtual machine with
 [HyperKit](https://github.com/moby/hyperkit) and configure it with Ansible, with Chef using
-[Cinc](https://cinc.sh/), or with Puppet using [OpenVox](https://voxpupuli.org/openvox/). They
-differ in how the VM gets its network, and `datakit` also gives it a
-[DataKit](https://github.com/moby/datakit) database.
+[Cinc](https://cinc.sh/), with Puppet using [OpenVox](https://voxpupuli.org/openvox/), or with
+[Salt](https://saltproject.io/). They differ in how the VM gets its network, and `datakit` also
+gives it a [DataKit](https://github.com/moby/datakit) database.
 
 | Folder | Network | Needs `sudo` | Web page |
 | --- | --- | --- | --- |
 | [`base/ansible`](base/ansible) | macOS's vmnet framework | Yes | The VM's own address, from `make url` |
+| [`base/salt`](base/salt) | macOS's vmnet framework; states copied by `rsync` | Yes | The VM's own address, from `make url` |
 | [`vpnkit/ansible`](vpnkit/ansible) | VPNKit, with SSH through a Unix socket | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/chef`](vpnkit/chef) | VPNKit, with SSH through a Unix socket; cookbooks copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`vpnkit/puppet`](vpnkit/puppet) | VPNKit, with SSH through a Unix socket; manifests copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
+| [`vpnkit/salt`](vpnkit/salt) | VPNKit, with SSH through a Unix socket; states copied by `rsync` | No | <http://localhost:8080>, through an SSH tunnel |
 | [`gvproxy/ansible`](gvproxy/ansible) | gvproxy, which forwards `localhost` ports for SSH and the web | No | <http://localhost:8080> |
+| [`gvproxy/salt`](gvproxy/salt) | gvproxy, which forwards `localhost` ports for SSH and the web; states copied by `rsync` | No | <http://localhost:8080> |
 | [`datakit/ansible`](datakit/ansible) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/chef`](datakit/chef) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the cookbooks and roles | No | <http://localhost:8080>, through an SSH tunnel |
 | [`datakit/puppet`](datakit/puppet) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the manifests and modules | No | <http://localhost:8080>, through an SSH tunnel |
+| [`datakit/salt`](datakit/salt) | VPNKit, with SSH through a Unix socket; DataKit mounted over 9P as the share for the states | No | <http://localhost:8080>, through an SSH tunnel |
 
 Each folder has its own Makefile and README. Run `make` from inside it. [`vpnkit/`](vpnkit) and
 [`datakit/`](datakit) have a short README of their own about those pieces.
@@ -42,6 +46,20 @@ roles its VM gets, and its `ansible.cfg` where to find them.
 | `common_base` | Refreshes apt's package lists when they're over a day old | All four |
 | `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
 | `hello_web` | Installs nginx and the web page, and checks the nginx config on every run | All four |
+
+The Salt tutorials share three formulas, in
+[`provision/salt/formulas`](provision/salt/formulas), which follow Salt 3006's
+[conventions for formulas](https://docs.saltproject.io/en/3006/topics/development/conventions/formulas.html).
+Each tutorial's `salt/top.sls` says which formulas its VM gets, and its
+`salt/pillar/hello_web.sls` sets the web page's title and note under `hello_web:lookup`.
+`make sync`, or `make publish` in `datakit`, puts the tutorial's `salt/` and the formulas side
+by side for the guest.
+
+| Formula | Does | Used by |
+| --- | --- | --- |
+| `common_base` | Refreshes apt's package lists when they're over a day old | All four |
+| `datakit_mount` | Mounts DataKit's database at `/mnt/db` | `datakit` |
+| `hello_web` | Installs nginx and the web page, and checks the nginx config on every run. Its defaults are in `defaults.yaml` and `osfamilymap.yaml`, which `map.jinja` merges with the pillar | All four |
 
 ## Compiling
 

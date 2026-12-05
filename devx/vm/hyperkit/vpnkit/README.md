@@ -13,6 +13,7 @@ use two other pieces instead:
 | Folder | Configured with |
 | --- | --- |
 | [`ansible`](ansible) | Ansible, run from your Mac over SSH |
+| [`salt`](salt) | Salt, run in the VM with `salt-call --local`, with the states copied by `rsync` |
 
 VPNKit is built from source, by [`../compile`](../compile), which is the slowest part of the
 first run. Each folder's README has the steps.

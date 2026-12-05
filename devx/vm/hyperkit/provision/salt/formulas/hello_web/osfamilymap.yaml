@@ -1,0 +1,9 @@
+# What differs from defaults.yaml, by the os_family grain. A family not listed keeps the
+# defaults. Debian covers Ubuntu, the only one the tutorials run. RedHat, which covers Fedora,
+# Rocky Linux and AlmaLinux, isn't tested. Going by its stock nginx.conf it needs nothing: that
+# file includes conf.d/, and its own server on port 80 isn't the default server.
+Debian:
+  config: /etc/nginx/sites-available/example
+  config_link: /etc/nginx/sites-enabled/example
+  remove:
+    - /etc/nginx/sites-enabled/default
