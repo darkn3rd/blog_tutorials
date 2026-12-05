@@ -243,6 +243,12 @@ Change all three together.
   refusal looks to Linux. Another setting that writes beside `client.rb` would fail the same way.
 - **Cinc's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `CINC_URL`.
+- **`hello_web` keeps what differs between Linux distributions in its attributes.**
+  `attributes/default.rb` sets the package, the service, where the nginx config goes, its
+  link and the stock sites to remove, then changes them for the `debian` platform family,
+  which Ohai uses for Ubuntu. A role's `default_attributes` override any of them, but a list
+  there is merged with the cookbook's: to replace `remove`, set it under
+  `override_attributes`. Only Ubuntu has been run, and `common_base` uses apt.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than
   100 characters. Run `make` from this folder.

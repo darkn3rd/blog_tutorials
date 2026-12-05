@@ -3,7 +3,7 @@
   "description": "What the VM, which is the only node, gets",
   "default_attributes": {
     "hello_web": {
-      "title": "HyperKit, vpnkit and Chef",
+      "title": "HyperKit, VPNKit and Chef",
       "note": "provisioned by Chef"
     }
   },

@@ -190,6 +190,12 @@ Change all three together.
   Another distribution may not.
 - **Cinc's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `CINC_URL`.
+- **`hello_web` keeps what differs between Linux distributions in its attributes.**
+  `attributes/default.rb` sets the package, the service, where the nginx config goes, its
+  link and the stock sites to remove, then changes them for the `debian` platform family,
+  which Ohai uses for Ubuntu. A role's `default_attributes` override any of them, but a list
+  there is merged with the cookbook's: to replace `remove`, set it under
+  `override_attributes`. Only Ubuntu has been run, and `common_base` uses apt.
 - **The build turns off opam's sandbox** with `--disable-sandboxing`, and HyperKit's warnings
   with `CFLAGS_WARN=-w`.
 - **There's no shared folder,** which is why the cookbooks are copied.
