@@ -1,0 +1,20 @@
+# DataKit's database, the share that holds the CFEngine policy, mounted at /mnt/db now and on
+# every boot.
+bundle agent datakit_mount
+{
+  files:
+      # make bootstrap installs this unit too, because the policy arrives through the mount
+      "/etc/systemd/system/mnt-db.mount"
+        copy_from => local_dcp("$(this.promise_dirname)/files/mnt-db.mount"),
+        perms => mog("644", "root", "root"),
+        classes => if_repaired("mnt_db_unit_changed");
+
+  commands:
+    mnt_db_unit_changed::
+      "/usr/bin/systemctl daemon-reload";
+
+  # Never restart this service: a restart unmounts the database, and mounting it again fails
+  # until make reload. A changed unit takes effect then too.
+  services:
+      "mnt-db.mount" service_policy => "start";
+}

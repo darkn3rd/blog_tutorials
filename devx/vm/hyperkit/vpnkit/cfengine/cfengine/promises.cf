@@ -1,0 +1,17 @@
+# What this host, which is the VM, gets: the web server.
+body common control
+{
+      # relative paths are from this file's folder
+      inputs => {
+        # the standard library, from the package
+        "$(sys.workdir)/masterfiles/lib/stdlib.cf",
+        "apt_update/main.cf",
+        "hello_web/main.cf",
+      };
+      bundlesequence => {
+        "apt_update",
+        hello_web("/var/www/example"),
+      };
+      # promises run in the order they are written, not grouped by type
+      evaluation_order => "top_down";
+}
