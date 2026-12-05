@@ -3,7 +3,7 @@ node default {
   include common_base
   include datakit_mount
   class { 'hello_web':
-    page_title => 'HyperKit, vpnkit, DataKit and Puppet',
+    page_title => 'HyperKit, VPNKit, DataKit and Puppet',
     page_note  => "installed by Puppet from DataKit's code share",
   }
 }
