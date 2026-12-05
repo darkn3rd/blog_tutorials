@@ -1,0 +1,10 @@
+{
+  "name": "add",
+  "description": "A role that adds to hello_web's remove list, which default_attributes can only do",
+  "default_attributes": {
+    "hello_web": {
+      "remove": ["/etc/nginx/sites-enabled/other"]
+    }
+  },
+  "run_list": ["recipe[hello_web]"]
+}

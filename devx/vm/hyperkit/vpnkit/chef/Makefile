@@ -61,7 +61,7 @@ stop = if $(call alive,$(1)); then \
 	fi
 
 .DELETE_ON_ERROR:
-.PHONY: compile fetch image doctor up start bootstrap sync provision verify url ssh status halt reload destroy purge
+.PHONY: compile fetch image doctor test up start bootstrap sync provision verify url ssh status halt reload destroy purge
 
 # Compile the programs, or prepare the VM's disk and seed, without starting anything.
 compile: $(HYPERKIT) $(VPNKIT)
@@ -73,6 +73,19 @@ fetch: $(IMAGE) $(KERNEL) $(INITRD)
 
 doctor:
 	@HTTP_PORT=$(HTTP_PORT) scripts/doctor
+
+# Run the ChefSpec tests on this Mac, without the VM: this tutorial's role in spec/, and the
+# shared hello_web cookbook's own. Optional: the tutorial doesn't need them. They run with the
+# first of these that's there: the gems in GEMFILE, after bundle install; Cinc Workstation;
+# Chef Workstation. Override with RSPEC=...
+GEMFILE := $(abspath ../../provision/chef/Gemfile)
+RSPEC ?= $(shell \
+	if BUNDLE_GEMFILE=$(GEMFILE) bundle check >/dev/null 2>&1; then echo bundle exec rspec; \
+	elif command -v cinc >/dev/null; then echo cinc exec rspec; \
+	elif command -v chef >/dev/null; then echo chef exec rspec; fi)
+test:
+	@test -n "$(RSPEC)" || { echo "make test needs ChefSpec; see Testing the cookbooks in README.md" >&2; exit 1; }
+	BUNDLE_GEMFILE=$(GEMFILE) $(RSPEC) spec ../../provision/chef/cookbooks/hello_web/spec
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi

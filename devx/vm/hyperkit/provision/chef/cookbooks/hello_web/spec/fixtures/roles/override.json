@@ -1,0 +1,19 @@
+{
+  "name": "override",
+  "description": "A role that replaces hello_web's settings, the list included",
+  "default_attributes": {
+    "hello_web": {
+      "title": "Say \"hi\" & <b>",
+      "package": "nginx-light",
+      "service": "web",
+      "config": "/etc/nginx/conf.d/site.conf",
+      "config_link": null
+    }
+  },
+  "override_attributes": {
+    "hello_web": {
+      "remove": []
+    }
+  },
+  "run_list": ["recipe[hello_web]"]
+}
