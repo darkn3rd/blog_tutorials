@@ -1,0 +1,23 @@
+---
+# Runs this tutorial's playbook on its running VM, runs it again to check that nothing changes,
+# then checks what hello_web set up. Optional: make test-vm runs it, once make up has started
+# the VM. See Testing on the VM in README.md.
+ansible:
+  executor:
+    args:
+      ansible_playbook:
+        - --inventory=${MOLECULE_PROJECT_DIRECTORY}/inventory.yaml
+        # gvproxy's SSH port, which make test-vm passes, as make provision does
+        - --extra-vars=ansible_port=${SSH_PORT:-2222}
+  env:
+    # this tutorial's settings, the shared roles' folder included, not the ones Molecule writes
+    ANSIBLE_CONFIG: ${MOLECULE_PROJECT_DIRECTORY}/ansible.cfg
+  playbooks:
+    converge: ../../playbook.yaml
+    verify: ../../../../provision/ansible/roles/hello_web/molecule/vm/verify.yml
+
+scenario:
+  test_sequence:
+    - converge
+    - idempotence
+    - verify

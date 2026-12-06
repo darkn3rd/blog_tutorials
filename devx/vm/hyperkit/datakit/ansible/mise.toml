@@ -59,6 +59,10 @@ run = "command -v molecule >/dev/null || brew install molecule"
 description = "Run the Molecule test of the hello_web role on this Mac, without the VM"
 run = "make test"
 
+[tasks.test-vm]
+description = "Run the playbook on the running VM twice with Molecule, and check the result"
+run = "make test-vm"
+
 [tasks.compile]
 description = "Compile HyperKit, VPNKit and DataKit from source"
 run = "make compile"
