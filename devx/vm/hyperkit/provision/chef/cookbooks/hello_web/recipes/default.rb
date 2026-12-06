@@ -1,9 +1,12 @@
-# nginx, serving one web page.
+# nginx, serving one web page. The names and paths come from attributes/default.rb.
 
-docroot = node['hello_web']['docroot']
+hello_web = node['hello_web']
+docroot = hello_web['docroot']
+reload_nginx = "service[#{hello_web['service']}]"
 
-package 'nginx' do
-  options '-o DPkg::Lock::Timeout=120'
+package hello_web['package'] do
+  # wait for another apt run to finish, instead of failing
+  options '-o DPkg::Lock::Timeout=120' if platform_family?('debian')
 end
 
 directory docroot do
@@ -14,25 +17,30 @@ end
 template "#{docroot}/index.html" do
   source 'index.html.erb'
   mode '0644'
-  variables title: node['hello_web']['title'], note: node['hello_web']['note']
-  notifies :reload, 'service[nginx]'
+  variables title: hello_web['title'], note: hello_web['note']
+  notifies :reload, reload_nginx
 end
 
-template '/etc/nginx/sites-available/example' do
+template hello_web['config'] do
   source 'nginx.conf.erb'
   mode '0644'
   variables docroot: docroot
-  notifies :reload, 'service[nginx]'
+  notifies :reload, reload_nginx
 end
 
-link '/etc/nginx/sites-enabled/example' do
-  to '/etc/nginx/sites-available/example'
-  notifies :reload, 'service[nginx]'
+if hello_web['config_link']
+  link hello_web['config_link'] do
+    to hello_web['config']
+    notifies :reload, reload_nginx
+  end
 end
 
-link '/etc/nginx/sites-enabled/default' do
-  action :delete
-  notifies :reload, 'service[nginx]'
+# file, not link: it removes a stock config whether it's a link or a regular file
+hello_web['remove'].each do |path|
+  file path do
+    action :delete
+    notifies :reload, reload_nginx
+  end
 end
 
 # A rejected config fails the reload only once: on the next run the files already match, so
@@ -43,7 +51,7 @@ execute 'nginx -t' do
   not_if 'nginx -t'
 end
 
-service 'nginx' do
+service hello_web['service'] do
   supports status: true, restart: true, reload: true
   action %i(enable start)
 end

@@ -77,10 +77,12 @@ home folder.
 | `scripts/install-cinc.sh` | Installs Cinc in the guest; `make bootstrap` runs it there |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
 | `scripts/doctor` | Checks the Mac, the downloads, the builds and the VM, and prints fixes |
+| `spec/web_role_spec.rb` | A ChefSpec test of `roles/web.json` with the shared cookbooks; `make test` runs it |
 | `../../compile/` | Its `Makefile` builds the programs and its `mise.toml` fetches and sets up |
+| `../../provision/chef/Gemfile` | The gems the optional `make test` needs, for `bundle install` |
 | `../../provision/chef/cookbooks/common_base/` | Refreshes apt's package lists, before any package is installed |
 | `../../provision/chef/cookbooks/datakit_mount/` | The systemd unit that mounts DataKit, and the recipe that manages it |
-| `../../provision/chef/cookbooks/hello_web/` | nginx: its recipe, default attributes, and templates for the web page and the web server config |
+| `../../provision/chef/cookbooks/hello_web/` | nginx: its recipe, default attributes, templates for the web page and the web server config, and its ChefSpec tests in `spec/` |
 
 The last rows are outside this folder: `make publish` and `make bootstrap` need the cookbooks,
 and the builds need `compile/`. If you copy this tutorial elsewhere, keep `compile/` and
@@ -111,6 +113,7 @@ nginx doesn't read the share. Chef writes the page from the cookbook's template 
 | | `mise run deps` | Install whichever tools are missing, with Homebrew |
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make test` | `mise run test` | Optional: run the ChefSpec tests on your Mac, without the VM. See [Testing the cookbooks](#testing-the-cookbooks) |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
 | `make compile` | `mise run compile` | Compile HyperKit, VPNKit and DataKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
@@ -215,6 +218,64 @@ Chef leaves the old folder in place.
 The version of Cinc is set by `CINC_VERSION`, `CINC_URL` and `CINC_SHA256` in the Makefile.
 Change all three together.
 
+## Testing the cookbooks
+
+[ChefSpec](https://github.com/chefspec/chefspec) runs the cookbooks on your Mac, in memory,
+without the VM and without changing anything. It doesn't run Ohai, which tells Chef what
+platform it's on: [Fauxhai](https://github.com/chefspec/fauxhai) supplies Ohai data recorded
+on real hosts instead. The tests are optional: the tutorial runs without them, and without
+ChefSpec on your Mac.
+
+Install ChefSpec, which brings Chef, Fauxhai and RSpec, with Bundler and the shared Gemfile:
+
+```bash
+BUNDLE_GEMFILE=../../provision/chef/Gemfile bundle install
+```
+
+`bundle install` writes `Gemfile.lock` beside the Gemfile. Chef's gems may not support the
+newest Ruby; with Homebrew's Ruby 4.0 this hasn't been tried. [Cinc
+Workstation](https://cinc.sh/docs/workstation/) and Chef Workstation include ChefSpec too, with
+a Ruby of their own. Then run:
+
+```bash
+make test
+```
+
+It runs two sets of tests:
+
+- `spec/web_role_spec.rb` converges this tutorial's `roles/web.json` with the shared cookbooks.
+  It checks that apt's lists are refreshed and DataKit is mounted before nginx is installed,
+  that systemd is reloaded only when the mount unit changes, and that the page gets the role's
+  title and note.
+- `../../provision/chef/cookbooks/hello_web/spec/` tests `hello_web` on its own: on Ubuntu, with
+  a role that replaces its settings, with one that adds to `remove`, and on Rocky Linux 9,
+  which keeps the defaults. Its roles are in `spec/fixtures/roles/`.
+
+`make test` uses the first of these that it finds: the Gemfile's gems, once `bundle install`
+has run (`bundle exec rspec`); Cinc Workstation (`cinc exec rspec`); Chef Workstation (`chef
+exec rspec`). To use another command, run `make test RSPEC='...'`.
+
+Cinc Workstation installs with the script from its docs:
+
+```bash
+curl -L https://omnitruck.cinc.sh/install.sh | sudo bash -s -- -P cinc-workstation -v 26
+```
+
+Chef Workstation is the Homebrew cask `chef-workstation`, and asks you to accept Chef's license
+the first time you use it.
+
+What the tests don't cover:
+
+- **Ubuntu 26.04.** Fauxhai's newest Ubuntu is 24.04, so the tests use that. The cookbooks only
+  read the platform family, `debian` for both. To test against the VM's own data, save Ohai's
+  JSON output in the guest, where Cinc installed it, and give the file to ChefSpec with `path:`
+  in place of `platform:` and `version:`. Ohai's output describes the machine, its addresses
+  and users included, so keep it out of the repository.
+- **Commands.** ChefSpec doesn't run them. The tests say that `nginx -t` passes, or fails, and
+  check what `hello_web` does then. Whether nginx accepts the config shows at `make provision`.
+- **The guest.** Packages, services and files are only checked as Chef resources. `make
+  provision` and `make verify` show that they work.
+
 ## Things to know
 
 - **Root in the guest can rewrite the share,** and Chef runs what it finds there as root.
@@ -243,6 +304,12 @@ Change all three together.
   refusal looks to Linux. Another setting that writes beside `client.rb` would fail the same way.
 - **Cinc's package is for Ubuntu 26.04 on x86-64.** Another release or distribution needs
   another `CINC_URL`.
+- **`hello_web` keeps what differs between Linux distributions in its attributes.**
+  `attributes/default.rb` sets the package, the service, where the nginx config goes, its
+  link and the stock sites to remove, then changes them for the `debian` platform family,
+  which Ohai uses for Ubuntu. A role's `default_attributes` override any of them, but a list
+  there is merged with the cookbook's: to replace `remove`, set it under
+  `override_attributes`. Only Ubuntu has been run, and `common_base` uses apt.
 - **DataKit's build is fragile.** It needs OCaml 4.07.1, from opam's archive of old packages.
 - **The sockets use relative paths** because a Unix socket path can't be much longer than
   100 characters. Run `make` from this folder.

@@ -1,0 +1,25 @@
+---
+- name: Check what hello_web's variables resolve to for each family of Linux distributions
+  hosts: test
+  gather_facts: false
+  tasks:
+    # cacheable puts them in ansible_facts, where the role reads them
+    - name: Give the host the facts the role reads
+      ansible.builtin.set_fact:
+        os_family: "{{ test_facts.os_family }}"
+        cacheable: true
+
+    - name: Load the role's values, as its tasks/main.yaml does first
+      ansible.builtin.include_role:
+        name: hello_web
+        tasks_from: vars.yaml
+        public: true
+
+    - name: Compare each value with what the inventory expects
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.vars', item.key) == item.value
+        fail_msg: "{{ item.key }} is {{ lookup('ansible.builtin.vars', item.key) }}, not {{ item.value }}"
+        quiet: true
+      loop: "{{ expected | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"

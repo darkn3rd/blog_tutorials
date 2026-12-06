@@ -12,9 +12,12 @@ body common control
       bundlesequence => {
         "common_base",
         "datakit_mount",
-        hello_web("/var/www/example", "HyperKit, vpnkit, DataKit and CFEngine",
+        hello_web("/var/www/example", "HyperKit, VPNKit, DataKit and CFEngine",
                   "installed by CFEngine from DataKit's code share"),
       };
+      # the package module for this platform, from the standard library: apt_get on Debian
+      # and Ubuntu. Package promises that name none use it.
+      package_module => $(package_module_knowledge.platform_default);
       # promises run in the order they are written, not grouped by type
       evaluation_order => "top_down";
 }

@@ -1,10 +1,37 @@
 # nginx, serving one web page from docroot.
+
+# The bundle below runs its promises in the order they are written, whatever the caller sets:
+# the check of nginx's config has to come after the files that change it.
+body file control
+{
+      evaluation_order => "top_down";
+}
+
 bundle agent hello_web(docroot, title, note)
 {
+  vars:
+      # What differs between Linux distributions. A later vars promise with the same name
+      # replaces an earlier one, so these are the defaults, and the blocks below change some of
+      # them for a family of distributions.
+      "package" string => "nginx";
+      "service" string => "nginx";
+      # the server block, in a folder that nginx's main config includes
+      "config" string => "/etc/nginx/conf.d/hello_web.conf";
+      # a link that turns the config on, where the layout has one
+      "config_link" string => "";
+      # stock configs whose server would answer instead of this one
+      "remove" slist => { };
+
+    # Debian and Ubuntu, the only ones the tutorials run: CFEngine defines debian on both
+    debian::
+      "config" string => "/etc/nginx/sites-available/example";
+      "config_link" string => "/etc/nginx/sites-enabled/example";
+      "remove" slist => { "/etc/nginx/sites-enabled/default" };
+
   packages:
-      "nginx"
-        policy => "present",
-        package_module => apt_get;
+      # with the package module that promises.cf makes the default for this platform
+      "$(package)"
+        policy => "present";
 
   files:
       "$(docroot)/."
@@ -15,30 +42,45 @@ bundle agent hello_web(docroot, title, note)
         create => "true",
         template_method => "mustache",
         edit_template => "$(this.promise_dirname)/templates/index.html.mustache",
-        template_data => parsejson('{ "title": "$(title)", "note": "$(note)" }'),
+        # bare names, not "$(title)": mergedata() takes their values as strings, so quotes or a
+        # backslash in them can't break the JSON
+        template_data => mergedata('{ "title": title, "note": note }'),
         perms => mog("644", "root", "root");
 
-      "/etc/nginx/sites-available/example"
+      "$(config)"
         create => "true",
         template_method => "mustache",
         edit_template => "$(this.promise_dirname)/templates/nginx.conf.mustache",
-        template_data => parsejson('{ "docroot": "$(docroot)" }'),
+        template_data => mergedata('{ "docroot": docroot }'),
         perms => mog("644", "root", "root"),
         classes => if_repaired("nginx_config_changed");
 
-      "/etc/nginx/sites-enabled/example"
-        link_from => ln_s("/etc/nginx/sites-available/example"),
+      "$(config_link)"
+        if => not(strcmp("$(config_link)", "")),
+        link_from => ln_s("$(config)"),
         classes => if_repaired("nginx_config_changed");
 
-      "/etc/nginx/sites-enabled/default"
+      # one promise per path; none when the list is empty
+      "$(remove)"
         delete => tidy,
         classes => if_repaired("nginx_config_changed");
 
+  classes:
+      # nginx -t, on every run, so a config that nginx rejects fails every run until it's
+      # fixed, not only the run that wrote it. -q prints only what's wrong.
+      "nginx_config_ok"
+        expression => returnszero("/usr/sbin/nginx -t -q", "noshell");
+
+  commands:
+    # the same check again, as a command, so the run reports it as an error
+    !nginx_config_ok::
+      "/usr/sbin/nginx -t -q";
+
   services:
       # running now, and started at boot
-      "nginx" service_policy => "start";
+      "$(service)" service_policy => "start";
 
-    # a change to the config reloads nginx rather than restarting it
-    nginx_config_changed::
-      "nginx" service_policy => "reload";
+    # a change to the config reloads nginx rather than restarting it, once nginx accepts it
+    nginx_config_changed.nginx_config_ok::
+      "$(service)" service_policy => "reload";
 }

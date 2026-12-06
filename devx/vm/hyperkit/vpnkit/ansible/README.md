@@ -59,8 +59,9 @@ your home folder.
 | `Makefile` | Builds HyperKit and VPNKit, creates the disk and seed, starts and stops everything |
 | `cloud-init/` | The guest's first-boot settings: user, SSH key and hostname |
 | `playbook.yaml` | The Ansible playbook: which roles the VM gets, `common_base` then `hello_web`, and the web page's title |
+| `molecule/default/molecule.yml` | The optional Molecule scenario that `make test-vm` runs on the VM |
 | `../../provision/ansible/roles/common_base/` | What every host gets first: apt's package lists, refreshed before any package is installed |
-| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, and templates for the web page and web server config |
+| `../../provision/ansible/roles/hello_web/` | nginx: its tasks, handler and default variables, what differs between Linux distributions in `vars/`, templates for the web page and web server config, and its Molecule test in `molecule/` |
 | `inventory.yaml` | Tells Ansible how to reach the VM, through the vsock socket, in the `web` group |
 | `ansible.cfg` | Ansible settings, including where the shared roles are |
 | `mise.toml` | Installs tools, downloads Ubuntu and sets up (`deps`, `fetch`, `setup`), plus tasks that run the Makefile |
@@ -89,6 +90,8 @@ The guest has no address on your network, so nothing else on your network can re
 | | `mise run deps` | Install whichever tools are missing, with Homebrew |
 | | `mise run setup` | `deps`, then `make compile image`: everything short of starting the VM |
 | `make doctor` | `mise run doctor` | Check the setup and print fixes; changes nothing |
+| `make test` | `mise run test` | Optional: run the Molecule test of `hello_web` on your Mac, without the VM. See [Testing the role](#testing-the-role) |
+| `make test-vm` | `mise run test-vm` | Optional: run the playbook on the running VM twice with Molecule, and check the result. See [Testing on the VM](#testing-on-the-vm) |
 | `make fetch` | `mise run fetch` | Download Ubuntu's image, kernel and initrd |
 | `make compile` | `mise run compile` | Compile HyperKit and VPNKit, without starting anything |
 | `make image` | `mise run image` | Download Ubuntu and prepare the VM's disk and seed, without starting anything |
@@ -183,6 +186,14 @@ Two variables set what the page says and where it goes:
 | `hello_web_title` | `HyperKit`, which `playbook.yaml` sets to `HyperKit and VPNKit` | The page's title and heading |
 | `hello_web_docroot` | `/var/www/example` | The folder the page is served from, and nginx's `root` |
 
+More variables name what differs between Linux distributions: `hello_web_package`,
+`hello_web_service`, `hello_web_config` (where the server block goes), `hello_web_config_link`
+(the link that turns it on, `''` for none) and `hello_web_remove` (the stock sites to remove).
+The role's `vars/default.yaml` gives the last three their values, and `vars/Debian.yaml`, which
+the `os_family` fact picks for Ubuntu, changes them. A value set in `playbook.yaml`, the
+inventory or with `-e` overrides both, a list included. Only Ubuntu has been run, and
+`common_base` uses apt.
+
 Override the folder in `playbook.yaml`, the inventory or on the command line:
 
 ```bash
@@ -190,6 +201,84 @@ ansible-playbook playbook.yaml -e hello_web_docroot=/var/www/other
 ```
 
 The old folder stays in place.
+
+## Testing the role
+
+[Molecule](https://docs.ansible.com/projects/molecule/) tests `hello_web` on your Mac, without
+the VM and without changing anything. The test is optional: the tutorial runs without it, and
+without Molecule on your Mac.
+
+Install Molecule, which Homebrew packages with the `ansible` formula this tutorial already
+uses:
+
+```bash
+mise run test-deps
+```
+
+Then run the test:
+
+```bash
+make test
+```
+
+The test, in `../../provision/ansible/roles/hello_web/molecule/default/`, checks what the
+role's variables resolve to. Its inventory has three made-up hosts, all on your Mac: Ubuntu;
+Rocky Linux, which has no file in `vars/` and keeps the values in `vars/default.yaml`; and
+Ubuntu with every variable set in the inventory, an empty list and `''` included. For each,
+`verify.yml` sets the `os_family` fact, runs the role's `tasks/vars.yaml` and compares each
+variable with the host's `expected` values. Molecule runs only its verify step, since there is
+nothing to create, converge or destroy.
+
+`make test` runs `molecule test` in the role's folder. To use another command, run `make test
+MOLECULE='...'`. Molecule's own docs install it with pip, along with `ansible-core`. The test
+has been run with Molecule 26.12.0 installed that way; Homebrew's hasn't been tried.
+
+What the test doesn't cover:
+
+- **The rest of the role.** It runs only `tasks/vars.yaml`: nothing is installed, written or
+  started, and the `nginx -t` check doesn't run. `make provision` and `make verify` show that
+  they work.
+- **The guest's facts.** The test sets only `os_family`, `Debian` for Ubuntu, which is what
+  `tasks/vars.yaml` reads. The install task's choice between apt and another package manager,
+  by the `pkg_mgr` fact, isn't tested.
+- **Other distributions.** Rocky Linux shows the values a family without its own file in
+  `vars/` gets, not that nginx installs or runs there.
+
+## Testing on the VM
+
+`make test-vm` runs this tutorial's Molecule scenario, in `molecule/default/`, on the running
+VM. Like the test above, it's optional and needs Molecule (`mise run test-deps`). Start the VM,
+then run it:
+
+```bash
+make up
+```
+
+```bash
+make test-vm
+```
+
+It has three steps:
+
+- **converge** runs `playbook.yaml`, as `make provision` does.
+- **idempotence** runs it again, and fails if any task reports a change: a second run should
+  find nothing to do.
+- **verify** runs `../../provision/ansible/roles/hello_web/molecule/vm/verify.yml` in the guest.
+  It checks that nginx accepts its config, is running and starts on boot, that the site's link
+  points to its config, that the stock site is gone, and that nginx serves the page
+  `hello_web` wrote.
+
+The scenario uses this folder's `inventory.yaml` and `ansible.cfg`. It changes the VM as `make
+provision` does, and doesn't create or destroy it. It hasn't been run on a VM yet: `molecule
+syntax` passes, and the rest is untested.
+
+What it doesn't cover:
+
+- **Values set in `playbook.yaml`.** The verify step loads `hello_web`'s own values, as the
+  role does, and doesn't see the playbook's. It compares the page nginx serves with the file
+  the role wrote, so it doesn't check the title itself.
+- **Reaching the page from your Mac.** The verify step fetches the page inside the guest. `make
+  verify` fetches it from your Mac.
 
 ## Things to know
 

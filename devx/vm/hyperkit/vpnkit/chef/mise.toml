@@ -10,12 +10,12 @@ run = [
 ]
 
 [tasks.versions]
-description = "Print the macOS, HyperKit, vpnkit, qemu-img and Cinc versions"
+description = "Print the macOS, HyperKit, VPNKit, qemu-img and Cinc versions"
 run = '''
 printf "%-14s%s\n" \
   macOS: $(sw_vers --productVersion) \
   HyperKit: $(git -C build/hyperkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
-  vpnkit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
+  VPNKit: $(git -C build/vpnkit-src rev-parse --short HEAD 2>/dev/null || echo "not built yet") \
   qemu-img: $(qemu-img --version | sed -n '1s/.*version \([^ ]*\).*/\1/p') \
   "Cinc (guest):" $(sed -n 's/^CINC_VERSION ?= //p' Makefile)
 '''
@@ -49,8 +49,12 @@ run = "make compile image"
 description = "Check that this Mac can run the tutorial, and print fixes"
 run = "make doctor"
 
+[tasks.test]
+description = "Run the ChefSpec tests on this Mac, without the VM"
+run = "make test"
+
 [tasks.compile]
-description = "Compile HyperKit and vpnkit from source"
+description = "Compile HyperKit and VPNKit from source"
 run = "make compile"
 
 [tasks.image]
@@ -58,7 +62,7 @@ description = "Download Ubuntu and prepare the VM's disk and seed"
 run = "make image"
 
 [tasks.up]
-description = "Build HyperKit and vpnkit, download the image, create or start the VM and wait for it"
+description = "Build HyperKit and VPNKit, download the image, create or start the VM and wait for it"
 run = "make up"
 
 [tasks.bootstrap]

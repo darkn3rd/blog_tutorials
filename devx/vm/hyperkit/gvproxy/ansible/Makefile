@@ -54,7 +54,7 @@ STOP_VM := if $(RUNNING); then \
 STOP_NET := if $(call alive,$(NET_PID)); then kill -9 "$$(cat $(NET_PID))"; wait 2>/dev/null; fi; rm -f $(NET_PID)
 
 .DELETE_ON_ERROR:
-.PHONY: compile fetch image doctor up start provision verify url ssh status halt reload destroy purge
+.PHONY: compile fetch image doctor test test-vm up start provision verify url ssh status halt reload destroy purge
 
 # Compile and download the programs, or prepare the VM's disk and seed, without starting.
 compile: $(HYPERKIT) $(GVPROXY)
@@ -66,6 +66,20 @@ fetch: $(IMAGE) $(KERNEL) $(INITRD)
 
 doctor:
 	@HTTP_PORT=$(HTTP_PORT) SSH_PORT=$(SSH_PORT) scripts/doctor
+
+# Run the Molecule test of the shared hello_web role on this Mac, without the VM. Optional: the
+# tutorial doesn't need it. mise run test-deps installs Molecule; override with MOLECULE=...
+HELLO_WEB := ../../provision/ansible/roles/hello_web
+MOLECULE ?= molecule
+test:
+	@command -v $(firstword $(MOLECULE)) >/dev/null || { echo "make test needs Molecule; see Testing the role in README.md" >&2; exit 1; }
+	cd $(HELLO_WEB) && $(MOLECULE) test
+
+# Run this tutorial's Molecule scenario, in molecule/default/, on the running VM: the playbook,
+# again to check that nothing changes, then a check of what hello_web set up. Optional.
+test-vm:
+	@command -v $(firstword $(MOLECULE)) >/dev/null || { echo "make test-vm needs Molecule; see Testing on the VM in README.md" >&2; exit 1; }
+	SSH_PORT=$(SSH_PORT) $(MOLECULE) test
 
 up: start
 	@if [ "$(PROVISION)" = true ]; then $(MAKE) provision; fi
