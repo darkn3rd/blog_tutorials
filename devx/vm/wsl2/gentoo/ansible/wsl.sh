@@ -140,12 +140,11 @@ case $step in
       kept=true
     fi
     if [ "$kept" = false ]; then
-      if [ "$DRY_RUN" = true ]; then
-        echo "What if: wsl.exe -d $NAME -u root --exec sleep infinity, in the background"
-      else
-        # Its output goes nowhere, so make doesn't wait on it.
-        nohup wsl.exe -d "$NAME" -u root --exec sleep infinity </dev/null >/dev/null 2>&1 &
-      fi
+      # A Windows program started from MSYS2 inherits every open handle, even with its
+      # output redirected, so a pipe from make would stay open as long as the session
+      # does. Windows PowerShell's Start-Process starts it without them, and hidden.
+      run powershell.exe -NoProfile -NonInteractive -Command \
+        "Start-Process wsl.exe -WindowStyle Hidden -ArgumentList '-d','$NAME','-u','root','--exec','sleep','infinity'"
     fi
 
     if [ "$DRY_RUN" = true ]; then
