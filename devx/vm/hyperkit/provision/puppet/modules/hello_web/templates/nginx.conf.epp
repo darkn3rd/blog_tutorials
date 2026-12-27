@@ -1,0 +1,12 @@
+<%- | String[1] $docroot | -%>
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    root <%= $docroot %>;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

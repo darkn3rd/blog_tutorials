@@ -25,4 +25,4 @@ How long each step takes in each tutorial, measured with `bench-all.sh`. Each va
 - **Download, estimated** is the cold `make up` minus the warm one. A cold run deletes the image or box with `make purge` first. The estimate also includes any other first-run work, such as unpacking the image, and it depends on your connection.
 - **`make provision`** runs Vagrant's provisioner in the Vagrant tutorials and `ansible-playbook` from the Mac in the others. `make playbook` runs `ansible-playbook` from the Mac in the Vagrant tutorials.
 - **Measured on** an Apple M1 Max with 64 GB of memory and macOS 26.6.2, 2026-11-09 to 2026-11-16.
-- **Not timed:** `vagrant/avf/ansible`, SSH to the VM fails in testing.
+- **Not timed:** `vagrant/avf/ansible`, SSH to the VM fails in testing; `vagrant/vz/ansible`, not benchmarked yet.

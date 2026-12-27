@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+#
+# vm - manage the tutorial's vfkit VM, on Apple Silicon or an Intel Mac
+#
+# Experimental; see scripts/README.md. Settings come from
+# scripts/defaults.sh and can be overridden from the environment.
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly SCRIPT_DIR
+
+# shellcheck source=defaults.sh
+source "$SCRIPT_DIR/defaults.sh"
+# shellcheck source=lib/vfkit.sh
+source "$SCRIPT_DIR/lib/vfkit.sh"
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [-q] [-h] COMMAND [ARGS...]
+
+Manage the vfkit VM, an Ubuntu ${ARCH:-?} guest on this Mac.
+
+Commands:
+  check       show the architecture and the tool versions
+  doctor      check this Mac and print fixes for what's missing
+  fetch       download vfkit and gvproxy (if you have neither) and the
+              cloud image
+  up          fetch, create the disk, start gvproxy and vfkit, wait for
+              SSH and cloud-init (and provision when PROVISION=true)
+  provision   run playbook.yaml against the VM
+  verify      fetch the web page served by the VM
+  url         print the web page's address
+  status      print whether the VM is running
+  ssh [CMD]   open a shell in /workspace, or run CMD on the VM
+  halt        shut down cleanly, forcing off after ${HALT_TIMEOUT}s,
+              then stop gvproxy
+  reload      halt, then up
+  destroy     stop everything and delete the .vm/ directory
+  purge       delete the downloaded image and any downloaded tools
+
+Options:
+  -q          only print warnings and errors
+  -h          show this help
+EOF
+}
+
+# One line per tool: where it runs from, and its version
+tool_line() {
+  local -r NAME=$1 EXE=$2 FLAG=$3
+  if [[ -x $EXE ]]; then
+    printf '%-16s %s (%s)\n' "$NAME" \
+      "$("$EXE" "$FLAG" 2>&1 | awk 'NR == 1 { print $NF }')" "$EXE"
+  else
+    printf '%-16s %s\n' "$NAME" "MISSING ($EXE; run: vm fetch)"
+  fi
+}
+
+cmd_check() {
+  local TOOL
+  printf '%-16s %s\n' "architecture" \
+    "$(uname -m), guest image: ${ARCH:-unsupported}"
+  tool_line vfkit "$VFKIT" --version
+  tool_line gvproxy "$GVPROXY" -version
+  for TOOL in qemu-img ansible-playbook curl shasum ssh ssh-keygen; do
+    if command -v "$TOOL" >/dev/null; then
+      printf '%-16s %s\n' "$TOOL" "found"
+    else
+      printf '%-16s %s\n' "$TOOL" "MISSING"
+    fi
+  done
+}
+
+cmd_up() {
+  require ssh ssh-keygen
+  fetch_tools
+  download_image
+  create_disk
+  create_key
+  build_seed
+  write_ssh_config
+  start_network
+  add_forward
+  start_vm
+  wait_for_ssh
+  wait_for_cloud_init
+  if [[ $PROVISION == true ]]; then
+    provision_vm
+  fi
+}
+
+cmd_status() {
+  if running vfkit; then
+    echo "running (pid $(cat "$VM_DIR/vfkit.pid"))," \
+      "ssh 127.0.0.1:$SSH_PORT, http 127.0.0.1:$HTTP_PORT"
+  elif [[ -f $DISK ]]; then
+    echo "stopped"
+  else
+    echo "not created"
+  fi
+}
+
+cmd_ssh() {
+  require_running
+  if (($#)); then
+    ssh_vm "$@"
+  else
+    ssh_vm -t 'cd /workspace && exec bash -l'
+  fi
+}
+
+main() {
+  local OPT
+  while getopts ':qh' OPT; do
+    case $OPT in
+      q) QUIET=1 ;;
+      h)
+        usage
+        exit 0
+        ;;
+      *)
+        log "error: unknown option -$OPTARG"
+        usage >&2
+        exit 2
+        ;;
+    esac
+  done
+  shift $((OPTIND - 1))
+
+  if (($# == 0)); then
+    usage >&2
+    exit 2
+  fi
+  local -r CMD=$1
+  shift
+
+  trap cleanup EXIT
+
+  # doctor runs on its own; everything else needs to know where vfkit
+  # and gvproxy are
+  case $CMD in
+    doctor) exec "$SCRIPT_DIR/doctor" ;;
+    check | fetch | up | provision | verify | url | status | ssh | \
+      halt | reload | destroy | purge)
+      resolve_tools
+      ;;
+    *)
+      log "error: unknown command: $CMD"
+      usage >&2
+      exit 2
+      ;;
+  esac
+
+  # Note: steps are separate statements, not `a && b`. Bash turns
+  # off `set -e` inside anything on the left of &&, so a failure
+  # inside `a` would not stop the script.
+  case $CMD in
+    check) cmd_check ;;
+    fetch)
+      fetch_tools
+      download_image
+      ;;
+    up) cmd_up ;;
+    provision)
+      require_running
+      require ansible-playbook
+      provision_vm
+      ;;
+    verify)
+      curl -sS --include --fail --max-time 10 \
+        "http://localhost:$HTTP_PORT/"
+      ;;
+    url) echo "http://localhost:$HTTP_PORT/" ;;
+    status) cmd_status ;;
+    ssh) cmd_ssh "$@" ;;
+    halt) halt_vm ;;
+    reload)
+      halt_vm
+      cmd_up
+      ;;
+    destroy) destroy_vm ;;
+    purge) purge_vm ;;
+  esac
+}
+
+main "$@"

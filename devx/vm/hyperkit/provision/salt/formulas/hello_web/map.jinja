@@ -1,0 +1,10 @@
+{# the settings the states use: defaults.yaml, then osfamilymap.yaml's values for this
+   OS family, then the pillar's values under hello_web:lookup, each merged over the one before #}
+{% import_yaml 'hello_web/defaults.yaml' as defaults %}
+{% import_yaml 'hello_web/osfamilymap.yaml' as osfamilymap %}
+{% do defaults.hello_web.update(salt['grains.filter_by'](osfamilymap, grain='os_family') or {}) %}
+{% set hello_web = salt['pillar.get'](
+  'hello_web:lookup',
+  default=defaults.get('hello_web'),
+  merge=True) or defaults.get('hello_web')
+%}

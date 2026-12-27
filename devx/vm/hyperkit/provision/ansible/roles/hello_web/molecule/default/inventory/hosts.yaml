@@ -1,0 +1,42 @@
+---
+# Made-up hosts, all this Mac. verify.yml gives each the facts in test_facts, loads the role's
+# values and compares them with expected. Nothing runs a module, so nothing on the Mac changes.
+test:
+  vars:
+    ansible_connection: local
+  hosts:
+    ubuntu:
+      test_facts:
+        os_family: Debian
+      expected:
+        hello_web_package: nginx
+        hello_web_service: nginx
+        hello_web_config: /etc/nginx/sites-available/example
+        hello_web_config_link: /etc/nginx/sites-enabled/example
+        hello_web_remove:
+          - /etc/nginx/sites-enabled/default
+    # a family with no file in vars/ keeps the values in vars/default.yaml
+    rocky:
+      test_facts:
+        os_family: RedHat
+      expected:
+        hello_web_package: nginx
+        hello_web_service: nginx
+        hello_web_config: /etc/nginx/conf.d/hello_web.conf
+        hello_web_config_link: ''
+        hello_web_remove: []
+    # values set in the inventory win over vars/Debian.yaml, an empty list and '' included
+    ubuntu-overridden:
+      test_facts:
+        os_family: Debian
+      hello_web_package: nginx-light
+      hello_web_service: web
+      hello_web_config: /etc/nginx/conf.d/site.conf
+      hello_web_config_link: ''
+      hello_web_remove: []
+      expected:
+        hello_web_package: nginx-light
+        hello_web_service: web
+        hello_web_config: /etc/nginx/conf.d/site.conf
+        hello_web_config_link: ''
+        hello_web_remove: []

@@ -1,13 +1,13 @@
 # WSL2, Gentoo and Ansible on Windows
 
-This project builds a Gentoo WSL2 distro from Gentoo's official stage3 tarball and
+This project builds a Gentoo WSL2 distro from the official Gentoo stage3 tarball and
 configures it with Ansible. A Makefile drives every step: downloading the stage3, building
 a WSL image from it, importing the image as a distro, starting it and provisioning it. The
 playbook sets up a small web server so there is something to see once the machine is
 configured.
 
-Ansible doesn't run on Windows, so provisioning works like Vagrant's `ansible_local`
-provisioner: it installs Ansible inside the guest, then runs the playbook there against
+Ansible doesn't run on Windows, so provisioning works like the `ansible_local`
+provisioner in Vagrant: it installs Ansible inside the guest, then runs the playbook there against
 the guest itself.
 
 ## Requirements
@@ -61,7 +61,7 @@ linked into it at `/workspace`.
 | Make | What it does |
 | --- | --- |
 | `make download` | Download the newest `stage3-amd64-systemd` tarball into `images/` and check its SHA256 |
-| `make image` | Build `images/gentoo-wsl.tar`: the stage3 plus `/etc/wsl.conf` |
+| `make image` | Build `images/gentoo-wsl.tar`: the stage3 plus the entries in `image.mtree` |
 | `make machine` | `wsl --import` the image into `.vm/`, then run `guest/setup.sh` |
 | `make up` | Do whichever of the above are needed, then start the machine, without the playbook |
 | `make up PROVISION=true` | The same, then run the playbook |
@@ -81,9 +81,8 @@ Every target has a mise task of the same name, such as `mise run up`.
 To see what a step would run without running it, add `DRY_RUN=true`, for example
 `make up PROVISION=true DRY_RUN=true`. Each command that would change something is
 printed as a `What if:` line instead. `wsl.ps1` takes this as `-WhatIf`, and `wsl.sh` as
-`--dry-run`. Read-only queries, such as listing distros or
-finding the newest stage3, still run. Make decides which steps to run from which files
-exist, so on a fresh checkout it lists every step.
+`--dry-run`. Read-only queries, such as listing distros or finding the newest stage3,
+still run. Make decides which steps to run from which files exist, so on a fresh checkout it lists every step.
 
 Create the machine and configure it:
 
@@ -111,7 +110,7 @@ so a change takes effect at the next `make provision`. Pass the same value to
 | Job | How |
 | --- | --- |
 | Get the stage3 | `curl`, finding the newest build from `latest-stage3-amd64-systemd.txt` and checking it against its `.sha256` file |
-| Build the image | Windows' `tar.exe` (bsdtar) copies the stage3 and adds the entries in `image.mtree` |
+| Build the image | The `tar.exe` in Windows (bsdtar) copies the stage3 and adds the entries in `image.mtree` |
 | Create the machine | `wsl --import`, then `guest/setup.sh` as root |
 | Keep it running | A `wsl.exe` session in the background that runs `sleep infinity` |
 | Know when it's ready | `systemctl is-system-running --wait` |
@@ -119,10 +118,10 @@ so a change takes effect at the next `make provision`. Pass the same value to
 | Provision | `ansible-playbook` in the guest, as the `gentoo` user, with the local connection |
 | Shut down | `wsl --terminate` |
 
-Chocolatey's make runs recipes with `cmd.exe` and only honors `SHELL` for a POSIX shell,
-so each recipe is a single call to `wsl.ps1`, or to `wsl.sh` under MSYS2. The download, the image and the machine's
-virtual disk (`.vm/ext4.vhdx`) are make targets, so make only redoes a step when its
-output is missing or out of date.
+The make from Chocolatey runs recipes with `cmd.exe` and only honors `SHELL` for a POSIX
+shell, so each recipe is a single call to `wsl.ps1`, or to `wsl.sh` under MSYS2. The
+download, the image and the virtual disk of the machine (`.vm/ext4.vhdx`) are make
+targets, so make only redoes a step when its output is missing or out of date.
 
 ## Changing the configuration
 
@@ -152,19 +151,18 @@ distro on the computer shares, not anything in the Gentoo image. It needs only `
 
 - **Some systemd units are masked.** The stage3 has no machine-id, so systemd treats
   the first start as a first boot, and `systemd-firstboot` would wait at the console for
-  answers. `systemd-resolved`, which `nsswitch.conf` asks first, hangs on WSL's DNS proxy;
+  answers. `systemd-resolved`, which `nsswitch.conf` asks first, hangs on the WSL DNS proxy;
   without it, lookups use the `resolv.conf` that WSL writes. `image.mtree` masks both.
 - **The guest gets your Windows locale.** `wsl.exe` sets `LANG` from the Windows display
   language, such as `en_US.UTF-8`. The stage3 only has `C.UTF-8`, and Ansible won't start
   without a working locale, so `guest/setup.sh` adds that locale with `locale-gen`.
-
 - **WSL2 distros share one VM.** They share the kernel and the network, so port 8080 is
   the same port in every running distro. If something else listens on it, in Windows,
-  another distro or another tutorial's VM, use another `HTTP_PORT`.
+  another distro or the VM of another tutorial, use another `HTTP_PORT`.
 - **CPUs and memory are set for all of WSL, not per distro.** Change them in
   `%UserProfile%\.wslconfig`, then run `wsl --shutdown`.
 - **Windows files appear owned by the `gentoo` user.** `image/etc/wsl.conf` mounts the
-  Windows drives with uid 1000 and a umask of 022. With WSL's default mount options, the
+  Windows drives with uid 1000 and a umask of 022. With the default WSL mount options, the
   project folder is world-writable, and Ansible ignores an `ansible.cfg` in a
   world-writable folder.
 - **Changes to `image/etc/wsl.conf` apply to new machines.** `make image` rebuilds the
@@ -174,9 +172,9 @@ distro on the computer shares, not anything in the Gentoo image. It needs only `
   running after the playbook finishes.
 - **The machine stays up until `make halt`** or `wsl --shutdown`, because of the
   `sleep infinity` session in the background.
-- **`wsl.sh` turns off MSYS2's path conversion.** MSYS2 rewrites arguments that look like
+- **`wsl.sh` turns off path conversion in MSYS2.** MSYS2 rewrites arguments that look like
   Unix paths, such as `--cd /workspace`, before it runs a Windows program, so `wsl.sh`
-  sets `MSYS2_ARG_CONV_EXCL='*'`. It uses Windows' own `tar.exe`, found with
+  sets `MSYS2_ARG_CONV_EXCL='*'`. It uses the `tar.exe` in Windows, found with
   `cygpath -S`, because the image step needs bsdtar.
 
 ## Cleaning up

@@ -1,0 +1,16 @@
+---
+# DataKit's database, mounted at /mnt/db now and on every boot.
+- name: Add the mount unit for the DataKit database
+  ansible.builtin.copy:
+    src: mnt-db.mount
+    dest: /etc/systemd/system/mnt-db.mount
+    mode: "0644"
+
+# Nothing restarts this unit: a restart unmounts the database, and mounting it again fails until
+# the VM is restarted with make reload. A changed unit takes effect then too.
+- name: Mount the DataKit database
+  ansible.builtin.systemd_service:
+    name: mnt-db.mount
+    state: started
+    enabled: true
+    daemon_reload: true

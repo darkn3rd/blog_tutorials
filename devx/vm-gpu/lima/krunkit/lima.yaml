@@ -1,0 +1,28 @@
+# The Lima settings for this project's VM. The Makefile adds what depends on the
+# checkout: the Fedora image in images/ and the project folder mounted at /workspace.
+minimumLimaVersion: 2.0.0
+
+# krunkit runs the VM with libkrun on Apple's Hypervisor framework, and always gives the
+# guest a virtio-gpu that forwards Vulkan to the Mac's GPU (Venus, through MoltenVK).
+vmType: krunkit
+
+cpus: 2
+memory: 4GiB
+disk: 20GiB
+
+video:
+  display: none
+
+containerd:
+  system: false
+  user: false
+
+# Vulkan and OpenGL drivers and tools, and what gpu-bench.sh needs to build llama-bench.
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      dnf install -y -q mesa-vulkan-drivers vulkan-tools egl-utils pciutils gcc-c++ make \
+        cmake git curl python3 vulkan-headers vulkan-loader-devel glslc spirv-headers-devel
+      usermod -aG render,video "{{.User}}"

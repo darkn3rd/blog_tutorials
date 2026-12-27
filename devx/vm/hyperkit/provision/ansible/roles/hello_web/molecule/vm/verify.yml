@@ -1,0 +1,76 @@
+---
+# What hello_web set up on a running VM. Not a scenario of its own: each tutorial's
+# molecule/default/ runs it after its playbook, with make test-vm. It loads the role's values as
+# the role does, so a value that the tutorial's playbook.yaml sets, other than the title, isn't
+# seen here.
+- name: Check what hello_web set up
+  hosts: web
+  become: true
+  tasks:
+    - name: Load the role's values, as its tasks/main.yaml does first
+      ansible.builtin.include_role:
+        name: hello_web
+        tasks_from: vars.yaml
+        public: true
+
+    - name: Check that nginx accepts its config
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Read the services' states
+      ansible.builtin.service_facts:
+
+    - name: Check that nginx is running, and starts on boot
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services[hello_web_service ~ '.service'].state == 'running'
+          - ansible_facts.services[hello_web_service ~ '.service'].status == 'enabled'
+        quiet: true
+
+    - name: Read the link that turns the site on
+      ansible.builtin.stat:
+        path: "{{ hello_web_config_link }}"
+      register: link
+      when: hello_web_config_link | length > 0
+
+    - name: Check that the link points to the site config
+      ansible.builtin.assert:
+        that:
+          # stat returns no islnk when the path doesn't exist
+          - link.stat.islnk | default(false)
+          - link.stat.lnk_target == hello_web_config
+        fail_msg: "{{ hello_web_config_link }} should be a link to {{ hello_web_config }}"
+        quiet: true
+      when: hello_web_config_link | length > 0
+
+    - name: Look for the stock sites
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: stock
+      loop: "{{ hello_web_remove }}"
+
+    - name: Check that the stock sites are gone
+      ansible.builtin.assert:
+        that: not item.stat.exists
+        fail_msg: "{{ item.item }} is still there"
+        quiet: true
+      loop: "{{ stock.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the page hello_web wrote
+      ansible.builtin.slurp:
+        src: "{{ hello_web_docroot }}/index.html"
+      register: written
+
+    - name: Fetch the page from nginx, inside the guest
+      ansible.builtin.uri:
+        url: http://localhost/
+        return_content: true
+      register: served
+
+    - name: Check that nginx serves that page
+      ansible.builtin.assert:
+        that: served.content == (written.content | b64decode)
+        fail_msg: nginx doesn't serve {{ hello_web_docroot }}/index.html at http://localhost/
+        quiet: true

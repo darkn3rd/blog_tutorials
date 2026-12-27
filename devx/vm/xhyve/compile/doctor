@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#
+# doctor - check that this Mac can compile xhyve
+#
+#   ./doctor          # or: make doctor, mise run doctor
+#   NO_COLOR=1 ./doctor
+#
+# Looks in OUT_DIR (build/ by default). Changes nothing. Exits 1 if any check fails.
+
+set -uo pipefail
+
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/doctor.sh
+source "$HERE/lib/doctor.sh"
+
+OUT=${OUT_DIR:-$HERE/build}
+
+printf 'Checking this Mac for compiling xhyve\n'
+if check_platform; then
+  check_base_tools
+  section "Builds ($OUT)"
+  check_xhyve_build "$OUT/xhyve" "make -C $HERE xhyve"
+  check_xhyve_build "$OUT/xhyve-vpnkit" "make -C $HERE xhyve-vpnkit"
+  check_gvproxy "$OUT" "make -C $HERE gvproxy"
+  check_space "$HERE"
+  check_project "$HERE" "Makefile, mise.toml, entitlements and vpnkit.patch" \
+    Makefile mise.toml hypervisor.entitlements vpnkit.patch
+fi
+summary "$HERE"

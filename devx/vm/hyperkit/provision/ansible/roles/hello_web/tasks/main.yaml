@@ -1,0 +1,64 @@
+---
+- name: Load the values for this family of Linux distributions
+  ansible.builtin.import_tasks: vars.yaml
+
+# apt waits for another apt run to finish, instead of failing
+- name: Install nginx with apt
+  ansible.builtin.apt:
+    name: "{{ hello_web_package }}"
+    state: present
+    lock_timeout: 120
+  when: ansible_facts['pkg_mgr'] == 'apt'
+
+- name: Install nginx
+  ansible.builtin.package:
+    name: "{{ hello_web_package }}"
+    state: present
+  when: ansible_facts['pkg_mgr'] != 'apt'
+
+- name: Create the site root
+  ansible.builtin.file:
+    path: "{{ hello_web_docroot }}"
+    state: directory
+    mode: "0755"
+
+- name: Write the web page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ hello_web_docroot }}/index.html"
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Write the site config
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ hello_web_config }}"
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable the site
+  ansible.builtin.file:
+    src: "{{ hello_web_config }}"
+    dest: "{{ hello_web_config_link }}"
+    state: link
+  when: hello_web_config_link | length > 0
+  notify: Reload nginx
+
+- name: Remove the stock sites
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ hello_web_remove }}"
+  notify: Reload nginx
+
+# A rejected config fails the reload only once: on the next run the file already matches, so
+# nothing notifies the handler. Check it on every run.
+- name: Check the nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Start nginx on boot
+  ansible.builtin.service:
+    name: "{{ hello_web_service }}"
+    state: started
+    enabled: true

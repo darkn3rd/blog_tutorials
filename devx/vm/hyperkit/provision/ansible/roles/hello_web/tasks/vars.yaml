@@ -1,0 +1,11 @@
+---
+- name: Load the values for any family of Linux distributions
+  ansible.builtin.include_vars: default.yaml
+
+# skipped for a family without its own file in vars/
+- name: Load what differs for this family of Linux distributions
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_facts['os_family'] }}.yaml"
+      skip: true

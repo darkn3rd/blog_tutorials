@@ -1,0 +1,56 @@
+# The VM tasks here run make.
+
+[tasks.deps]
+description = "Install Lima if it's missing"
+run = "command -v limactl >/dev/null || brew install lima"
+
+[tasks.versions]
+description = "Print the macOS and Lima versions"
+run = '''
+printf "%-14s%s\n" macOS: "$(sw_vers --productVersion)" Lima: "$(limactl --version | awk '{print $NF}')"
+'''
+
+[tasks.up]
+description = "Download the image, create or start the VM and wait for it"
+run = "make up"
+
+[tasks.gpu]
+description = "Show the GPU, Vulkan and OpenGL devices the guest sees"
+run = "make gpu"
+
+[tasks.hwinfo]
+description = "Print a full report of the guest's virtual hardware, GPU included"
+run = "make hwinfo"
+
+[tasks.gpu-check]
+description = "Check what the GPU needs in the guest, from the kernel to Mesa"
+run = "make gpu-check"
+
+[tasks.bench]
+description = "Build llama-bench in the guest and run it on the GPU and the CPU"
+run = "make bench"
+
+[tasks.ssh]
+description = "Log into the guest"
+run = "make ssh || true"
+raw = true
+
+[tasks.status]
+description = "Show the VM status"
+run = "make status"
+
+[tasks.halt]
+description = "Shut down the guest"
+run = "make halt"
+
+[tasks.reload]
+description = "Restart the VM"
+run = "make reload"
+
+[tasks.destroy]
+description = "Delete the VM, keeping the downloaded image"
+run = "make destroy"
+
+[tasks.purge]
+description = "Delete the downloaded image"
+run = "make purge"

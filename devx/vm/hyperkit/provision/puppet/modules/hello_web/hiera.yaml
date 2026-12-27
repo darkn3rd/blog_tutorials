@@ -1,0 +1,13 @@
+# Where hello_web's class parameters get their defaults. For each one, the first file below that
+# sets it wins, so os/<family>.yaml changes common.yaml for a family of Linux distributions.
+# Values given where the class is declared, as site.pp does, override both.
+---
+version: 5
+defaults:
+  datadir: data
+  data_hash: yaml_data
+hierarchy:
+  - name: "Family of Linux distributions"
+    path: "os/%{facts.os.family}.yaml"
+  - name: "Defaults"
+    path: "common.yaml"

@@ -1,0 +1,5 @@
+# What the Chef tutorials' optional `make test` needs, for `bundle install`: ChefSpec, which
+# brings Chef, Fauxhai and RSpec. Cinc Workstation and Chef Workstation include them too.
+source 'https://rubygems.org'
+
+gem 'chefspec'

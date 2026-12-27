@@ -1,0 +1,8 @@
+---
+# Debian, and Ubuntu, which Facter puts in the Debian family: the only one the tutorials run.
+# wait for another apt run to finish, instead of failing
+hello_web::package_options: ['-o', 'DPkg::Lock::Timeout=120']
+hello_web::config: /etc/nginx/sites-available/example
+hello_web::config_link: /etc/nginx/sites-enabled/example
+hello_web::remove:
+  - /etc/nginx/sites-enabled/default
