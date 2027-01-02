@@ -1,8 +1,9 @@
-# Virtual machines on macOS and Linux
+# Virtual machines on macOS, Linux and Windows
 
 Each tutorial here creates an Ubuntu virtual machine on a Mac or a Linux host,
 depending on the tutorial (see [Hosts](#hosts)), with one VM tool, then configures it
 with one configuration tool. The `xhyve` and `hyperkit` tutorials are for Intel Macs only.
+`wsl2/gentoo/ansible` is for Windows only, and runs Gentoo instead of Ubuntu.
 Folders are named by VM tool first, then by configuration tool, such as
 `vagrant/virtualbox/ansible`. Every tutorial stands on its own, with its own README.
 
@@ -43,6 +44,7 @@ configuration tools go in folders next to `ansible`.
 | [`vagrant/avf/ansible`](vagrant/avf/ansible) | Vagrant with the vagrant-provider-avf plugin | Apple's Virtualization framework | Ansible |
 | [`vagrant/vz/ansible`](vagrant/vz/ansible) | Vagrant with the vagrant-vz plugin, which runs vfkit | Apple's Virtualization framework | Ansible |
 | [`vagrant/libvirt/ansible`](vagrant/libvirt/ansible) | Vagrant with the vagrant-libvirt plugin, **on Linux** | libvirt, running QEMU with KVM | Ansible |
+| [`wsl2/gentoo/ansible`](wsl2/gentoo/ansible) | WSL2, with `wsl.exe` from a Makefile, **on Windows**, running Gentoo | Hyper-V, through WSL2 | Ansible |
 
 Apple provides two frameworks for running VMs:
 
@@ -97,6 +99,7 @@ libvirt build of the box as `vagrant/qemu/ansible`.
 | `vagrant/avf/ansible` | Yes, partly; see its README | No | No |
 | `vagrant/vz/ansible` | Yes | No | No |
 | `vagrant/libvirt/ansible` | No | Tested | No |
+| `wsl2/gentoo/ansible` | No | No | Windows 11, tested |
 
 `qemu/ansible` and `virtualbox/ansible` keep what differs per host in
 `platform/<OS>-<arch>.mk` files, which the Makefile includes. `krunkit`, `vfkit` and
@@ -134,6 +137,7 @@ and KVM can conflict; the VirtualBox READMEs explain how to tell and what to do.
 | `vagrant/avf/ansible` | `ansible-playbook` from the host; the provider can't provision | The VM's own address, from `make url` |
 | `vagrant/vz/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the host | The VM's own address, from `make url` |
 | `vagrant/libvirt/ansible` | Vagrant's Ansible provisioner, or `ansible-playbook` from the Linux host | <http://localhost:8080> |
+| `wsl2/gentoo/ansible` | `ansible-playbook` in the guest, like `ansible_local` in Vagrant | <http://localhost:8080> |
 
 `hyperkit/base/ansible` is for Intel Macs only. It needs `sudo`, and the VM gets its own address
 instead of a `localhost` port. Its README has the details. `hyperkit/base/salt` sets up the same
@@ -254,4 +258,4 @@ The tutorials here are about creating and configuring a VM, so their VMs have no
 ## Planned
 
 - CFEngine, Chef, Puppet and Salt for more VM tools
-- Windows, with WSL2
+- More WSL2 distros next to `wsl2/gentoo`
