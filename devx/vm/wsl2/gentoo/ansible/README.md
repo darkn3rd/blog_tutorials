@@ -172,6 +172,10 @@ distro on the computer shares, not anything in the Gentoo image. It needs only `
   running after the playbook finishes.
 - **The machine stays up until `make halt`** or `wsl --shutdown`, because of the
   `sleep infinity` session in the background.
+- **`make destroy` keeps `.vm/` if it holds the disk of another machine.** Every `NAME`
+  uses the same `.vm/` folder, so with a mistyped `NAME` it stops with an error instead of
+  deleting the disk. If a failed import left a disk that no distro uses, delete `.vm/`
+  yourself.
 - **`wsl.sh` turns off path conversion in MSYS2.** MSYS2 rewrites arguments that look like
   Unix paths, such as `--cd /workspace`, before it runs a Windows program, so `wsl.sh`
   sets `MSYS2_ARG_CONV_EXCL='*'`. It uses the `tar.exe` in Windows, found with

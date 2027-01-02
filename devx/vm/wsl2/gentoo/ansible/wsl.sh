@@ -205,7 +205,14 @@ case $step in
     ;;
 
   destroy)
-    [ "$(state)" = 'not created' ] || run wsl.exe --unregister "$NAME"
+    s=$(state)
+    [ "$s" = 'not created' ] || run wsl.exe --unregister "$NAME"
+    # Unregistering deletes the disk, so one that is still here belongs to a distro with
+    # another name. A dry run of a real unregister leaves it here too.
+    if [ -e "$VM_DIR/ext4.vhdx" ] && { [ "$s" = 'not created' ] || [ "$DRY_RUN" = false ]; }; then
+      echo "$VM_DIR/ext4.vhdx is not the disk of '$NAME', so $VM_DIR was kept. Check NAME against 'wsl --list'." >&2
+      exit 1
+    fi
     [ ! -e "$VM_DIR" ] || run rm -rf "$VM_DIR"
     ;;
 

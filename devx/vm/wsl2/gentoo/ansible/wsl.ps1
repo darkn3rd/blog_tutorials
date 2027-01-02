@@ -208,8 +208,15 @@ switch ($Step) {
     }
 
     'destroy' {
-        if ((Get-State) -ne 'not created') {
+        $state = Get-State
+        if ($state -ne 'not created') {
             Invoke-Change wsl.exe @('--unregister', $Name)
+        }
+        # Unregistering deletes the disk, so one that is still here belongs to a distro with
+        # another name. A dry run of a real unregister leaves it here too.
+        $disk = Join-Path $VmDir 'ext4.vhdx'
+        if ((Test-Path $disk) -and ($state -eq 'not created' -or -not $WhatIfPreference)) {
+            throw "$disk is not the disk of '$Name', so $VmDir was kept. Check NAME against 'wsl --list'."
         }
         if (Test-Path $VmDir) { Remove-Item -Recurse -Force $VmDir }
     }
